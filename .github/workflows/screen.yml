@@ -21,6 +21,8 @@ jobs:
           path: shots/*.png
           retention-days: 5
           if-no-files-found: error
+      - name: Type-check the device screen output with the iOS SDK
+        run: bash test/voice-screen-typecheck.sh
   app:
     # Keep simulator checks cheap when only iterating on the voice bar.
     if: "!contains(github.event.head_commit.message, '[preview only]')"

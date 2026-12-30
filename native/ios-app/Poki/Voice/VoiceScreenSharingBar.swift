@@ -55,7 +55,8 @@ struct VoiceScreenSharingBar: View {
             Button("Cancel", role: .cancel) {}
             Button("Continue") {
                 guard voice.canShareScreen else { return }
-                capture.chooseScreen { [weak voice] in voice?.stop() }
+                let owner = voice
+                capture.chooseScreen { [weak owner] in owner?.stop() }
             }
         } message: {
             Text("Poki keeps the latest picture in memory. When voice checks the screen, including while you speak, pictures may go to your model. Notifications can be visible. Stop sharing to end voice.")
