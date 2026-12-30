@@ -30,7 +30,7 @@ jobs:
     if: "!contains(github.event.head_commit.message, '[preview only]')"
     # The Xcode 27 image: the iOS 27.1 SDK or later, which the iPhone Duo needs (build-ipa).
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - name: Test frame freshness, screen changes and opt-outs
@@ -57,21 +57,6 @@ jobs:
           path: out/
           retention-days: 5
           if-no-files-found: error
-      # Only main's caches reach other branches and tags; a branch's own help its next run.
-      - if: steps.build.outputs.rust-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            native/launcher/target
-          key: ${{ steps.build.outputs.rust-key }}
-      - if: steps.build.outputs.codex-voice-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            build/codex-voice/aarch64-apple-ios/target/aarch64-apple-ios/release/libpoki_codex_voice.a
-            build/codex-voice/aarch64-apple-ios/target/aarch64-apple-ios/release/libpoki_codex_voice.a.sha256
-          key: ${{ steps.build.outputs.codex-voice-key }}
       - uses: actions/cache/save@v4
         with:
           path: |

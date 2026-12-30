@@ -171,6 +171,22 @@ runs:
         native/codex-voice/build.sh build aarch64-apple-ios
         ls -la build/codex-voice/aarch64-apple-ios/target/aarch64-apple-ios/release/libpoki_codex_voice.a
 
+    # Preserve the expensive native dependencies even if a later Swift compile fails.
+    - if: steps.rust.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          native/launcher/target
+        key: ${{ steps.rust-key.outputs.key }}
+    - if: steps.codex-voice.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          build/codex-voice/aarch64-apple-ios/target/aarch64-apple-ios/release/libpoki_codex_voice.a
+          build/codex-voice/aarch64-apple-ios/target/aarch64-apple-ios/release/libpoki_codex_voice.a.sha256
+        key: ${{ steps.codex-voice-key.outputs.key }}
+
     - name: Assets and project
       shell: bash
       run: |
