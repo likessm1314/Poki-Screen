@@ -46,6 +46,8 @@ public struct ToolResult: Sendable {
     var observedApp: String? = nil
     /// Actual JPEG encoding quality used when `jpeg` was produced, or nil if no JPEG was encoded.
     public var pictureQuality: Double? = nil
+    /// An ordinary full-display tree that can be paired with a separately consented voice frame.
+    public var voiceFrameSize: ScreenSize? = nil
 }
 
 /// Fast, lock-free UTC ISO-8601 formatter matching `ISO8601DateFormatter().string(from:)` (`YYYY-MM-DDTHH:MM:SSZ`).
@@ -871,6 +873,9 @@ final class Computer: @unchecked Sendable {
         let evidenceID: String? = (reading.png != nil && (jpeg != nil || fullPNG != nil) && !screenshotIsStale)
             ? "obs-\(UUID().uuidString.prefix(8).lowercased())"
             : nil
+        let canPairVoiceFrame = !wantPicture && treeRead && !inWorkspace && reading.screenshotCompanion == nil &&
+            pokiPane != "left" && pokiPane != "right" && !reading.recoveringSnapshot &&
+            !reading.elements.isEmpty && !reading.elements.contains(where: \.isSecure)
         // A screenshot helps the caller recover from a failed action without hiding the failure.
         return ToolResult(text: (header + body + footer).joined(separator: "\n"), jpeg: jpeg, png: fullPNG, isError: error != nil,
                           screen: treeRead ? "\(reading.foreground?.bundleID ?? "")\n\(tree)" + (pictureMoved ? "\npicture moved: \(UUID().uuidString)" : "") : nil,
@@ -879,7 +884,7 @@ final class Computer: @unchecked Sendable {
                           screenshotIsStale: screenshotIsStale, readApp: treeRead ? reading.foreground?.bundleID : nil,
                           screenEvidence: evidence, numberedScreen: numberedScreen, itemPictureSource: itemPictureSource,
                           freshPNG: wantPicture ? reading.png : nil, thumbnail: encodedThumb, observedApp: lastForeground?.describe,
-                          pictureQuality: jpeg != nil ? jpegQuality : nil)
+                          pictureQuality: jpeg != nil ? jpegQuality : nil, voiceFrameSize: canPairVoiceFrame ? size : nil)
     }
 
     /// An answer with nothing done but the picture (served apart from WDA's queue), so a busy runner

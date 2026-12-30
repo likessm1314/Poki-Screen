@@ -14,6 +14,11 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - name: Test frame freshness, screen changes and opt-outs
+        run: |
+          swiftc native/ios-app/Poki/Voice/VoiceScreenFrames.swift test/VoiceScreenFramesCheck.swift -o "$RUNNER_TEMP/check-frames"
+          "$RUNNER_TEMP/check-frames"
+          swiftc -frontend -parse native/ios-app/Poki/Voice/*.swift
       - id: number
         run: echo "build=$((3214 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
       - id: build

@@ -52,6 +52,21 @@ struct VoiceView: View {
                         speakerRow
                     }
                 }
+                #if os(iOS) && canImport(ScreenCaptureKit)
+                if #available(iOS 27, *), UIDevice.current.userInterfaceIdiom == .phone {
+                    group("Voice Screen Sharing") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label("Up to 2 frames per second", systemImage: "rectangle.on.rectangle")
+                                .font(.allo(.callout)).fontWeight(.medium)
+                            Text("Start Fast Voice or ChatGPT voice, then tap Share Screen above the microphone. Pictures are sent to your model when it checks the screen.")
+                                .font(.allo(.footnote)).foregroundStyle(.secondary)
+                            if AppAudioCapture.shared.screen != nil { VoiceScreenSharingBar(voice: voice) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                    }
+                }
+                #endif
                 preferences
             }
             .padding(.horizontal, 16)
@@ -288,10 +303,10 @@ private struct AppAudioSettings: View {
             }
         }
         .buttonStyle(PressedDimStyle())
-        .disabled(!sharing && (capture.isTransitioning || talkIsOn))
+        .disabled(!sharing && (capture.isTransitioning || capture.screen != nil || talkIsOn))
         .accessibilityHint(sharing ? Text("Stop Listening to App Audio") : Text("Listen to App Audio"))
         .accessibilityIdentifier(sharing ? "voice.stopAppAudio" : "voice.startAppAudio")
-        if capture.didFail {
+        if capture.didFail && !capture.screenFailed {
             Text("App audio capture is unavailable.").foregroundStyle(.orange).settingsFooter().padding(.bottom, 10)
         }
     }

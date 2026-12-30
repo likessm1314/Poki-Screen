@@ -200,19 +200,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki listens to app audio you choose to share so it can answer questions about it."
+            "value" : "Share app audio or your screen with Poki. When voice checks the screen, pictures may be sent to your model."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 会听你选择共享的 App 声音，用来回答相关问题。"
+            "value" : "你可以与 Poki 共享 App 声音或屏幕。语音读屏时，画面可能会发给你使用的模型。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poki 會聽你選擇共享的 App 聲音，用來回答相關問題。"
+            "value" : "你可以與 Poki 共享 App 聲音或螢幕。語音讀取螢幕時，畫面可能會傳給你使用的模型。"
           }
         }
       }

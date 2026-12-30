@@ -3604,6 +3604,23 @@ static NSString *PKDaemonReply(NSTimeInterval seconds, void (^send)(void (^)(NSE
     }
 }
 
+- (nullable NSString *)sharedScreenBundle {
+    @try {
+        uint64_t lockState = 0;
+        if (!PKReadPhoneLock(&lockState) || lockState || !_sessions.automationOn ||
+            self.selectedWorkspace || self.duoCompanionTask) return nil;
+        NSDictionary *info = nil;
+        if (![self front:&info ax:NULL code:NULL timeout:0.12] || info[@"pane"] || info[@"pokiPane"]) return nil;
+        NSString *bundle = info[@"bundleId"];
+        if (!bundle.length || [bundle isEqualToString:NSBundle.mainBundle.bundleIdentifier] ||
+            [bundle isEqualToString:@"com.apple.springboard"] ||
+            [bundle isEqualToString:@"com.apple.Passbook"] ||
+            [bundle isEqualToString:@"com.apple.Passwords"] ||
+            [PKLockScreenOnlyBundles() containsObject:bundle]) return nil;
+        return bundle;
+    } @catch (__unused NSException *exception) { return nil; }
+}
+
 - (BOOL)screenLocked {
     return PKPhoneLocked();
 }

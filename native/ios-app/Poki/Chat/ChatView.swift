@@ -1683,6 +1683,13 @@ struct ComposerInputView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            #if os(iOS) && canImport(ScreenCaptureKit)
+            if #available(iOS 27, *), !isSettingsPreview, talking,
+               UIDevice.current.userInterfaceIdiom == .phone,
+               voice.canShareScreen || AppAudioCapture.shared.screen != nil {
+                VoiceScreenSharingBar(voice: voice)
+            }
+            #endif
             if !attachments.isEmpty {
                 AttachmentStrip(attachments: attachments) { item in
                     withAnimation(.snappy) { attachments.removeAll { $0.id == item.id } }

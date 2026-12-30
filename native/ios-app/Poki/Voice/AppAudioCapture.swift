@@ -1,6 +1,7 @@
 #if os(iOS) && canImport(ScreenCaptureKit)
 import AVFoundation
 import Observation
+import UIKit
 import ScreenCaptureKit
 
 @available(iOS 27, *)
@@ -11,7 +12,7 @@ final class AppAudioCapture: NSObject, SCContentSharingPickerObserver, SCStreamD
 
     private struct Capture {
         let stream: SCStream
-        let output: AudioOutput
+        let output: AudioOutput?
     }
 
     private enum State {
@@ -26,6 +27,47 @@ final class AppAudioCapture: NSObject, SCContentSharingPickerObserver, SCStreamD
     }
 
     private var state = State.idle
+    private(set) var screen: VoiceScreenOutput?
+    private(set) var screenFailed = false
+    private(set) var screenUses = 0
+
+    func usedScreen() { screenUses += 1 }
+    @ObservationIgnored private var onScreenStopped: (() -> Void)?
+
+    var runningScreen: VoiceScreenOutput? {
+        guard case .running = state else { return nil }
+        return screen
+    }
+
+    func chooseScreen(onStopped: @escaping () -> Void) {
+        guard !isTransitioning, state.capture == nil, screen == nil else { return }
+        let bounds = UIScreen.main.bounds
+        screen = VoiceScreenOutput(size: bounds.size)
+        screenUses = 0
+        screenFailed = false
+        onScreenStopped = onStopped
+        NotificationCenter.default.addObserver(self, selector: #selector(protectedDataUnavailable),
+            name: UIApplication.protectedDataWillBecomeUnavailableNotification, object: nil)
+        presentPicker()
+    }
+
+    @objc private func protectedDataUnavailable() {
+        stopScreen()
+    }
+
+    func stopScreen(endVoice: Bool = true) {
+        guard let screen else { return }
+        let notify = endVoice && runningScreen != nil ? onScreenStopped : nil
+        onScreenStopped = nil
+        screen.clear()
+        if case .choosing = state {
+            finish(.idle)
+        } else if let capture = state.capture {
+            if case .stopping = state { return }
+            stopStream(capture)
+        }
+        notify?()
+    }
 
     var isTransitioning: Bool {
         switch state {
@@ -38,13 +80,18 @@ final class AppAudioCapture: NSObject, SCContentSharingPickerObserver, SCStreamD
 
     var buffer: AppAudioBuffer? {
         guard case .running(let capture) = state else { return nil }
-        return capture.output.buffer
+        return capture.output?.buffer
     }
 
     func choose() {
-        guard !isTransitioning, buffer == nil else { return }
+        guard !isTransitioning, state.capture == nil, screen == nil else { return }
+        screenFailed = false
+        presentPicker()
+    }
+
+    private func presentPicker() {
         let picker = SCContentSharingPicker.shared
-        guard picker.isAvailable else { state = .failed; return }
+        guard picker.isAvailable else { finish(.failed); return }
         var configuration = SCContentSharingPickerConfiguration()
         configuration.showsMicrophoneControl = false
         configuration.showsCameraControl = false
@@ -57,7 +104,12 @@ final class AppAudioCapture: NSObject, SCContentSharingPickerObserver, SCStreamD
 
     func stop() {
         guard case .running(let capture) = state else { return }
-        capture.output.buffer.stop()
+        guard let output = capture.output else { return }
+        output.buffer.stop()
+        stopStream(capture)
+    }
+
+    private func stopStream(_ capture: Capture) {
         state = .stopping(capture)
         Task {
             do {
@@ -73,29 +125,53 @@ final class AppAudioCapture: NSObject, SCContentSharingPickerObserver, SCStreamD
         guard case .choosing = state else { return }
         guard filter.style == .display else { finish(.failed); return }
         let config = SCStreamConfiguration()
-        config.capturesAudio = true
-        config.excludesCurrentProcessAudio = true
-        config.sampleRate = AppAudioBuffer.sampleRate
-        config.channelCount = 1
-        let output = AudioOutput()
+        let output: AudioOutput?
+        if screen != nil {
+            config.capturesAudio = false
+            config.minimumFrameInterval = CMTime(value: 1, timescale: 2)
+            output = nil
+        } else {
+            config.capturesAudio = true
+            config.excludesCurrentProcessAudio = true
+            config.sampleRate = AppAudioBuffer.sampleRate
+            config.channelCount = 1
+            output = AudioOutput()
+        }
         let stream = SCStream(filter: filter, configuration: config, delegate: self)
         let capture = Capture(stream: stream, output: output)
         state = .starting(capture)
         do {
-            try stream.addStreamOutput(output, type: .audio, sampleHandlerQueue: output.queue)
+            if let screen {
+                try stream.addStreamOutput(screen, type: .screen, sampleHandlerQueue: screen.queue)
+            } else if let output {
+                try stream.addStreamOutput(output, type: .audio, sampleHandlerQueue: output.queue)
+            }
             try await stream.startCapture()
-            if state.capture?.stream === stream { state = .running(capture) }
+            guard case .starting(let pending) = state, pending.stream === stream else {
+                try? await stream.stopCapture()
+                return
+            }
+            state = .running(capture)
         } catch {
             if state.capture?.stream === stream { finish(.failed) }
         }
     }
 
     private func finish(_ next: State) {
-        state.capture?.output.buffer.stop()
+        let notify = runningScreen != nil ? onScreenStopped : nil
+        onScreenStopped = nil
+        if let screen {
+            screen.clear()
+            NotificationCenter.default.removeObserver(self, name: UIApplication.protectedDataWillBecomeUnavailableNotification, object: nil)
+            if case .failed = next { screenFailed = true }
+            self.screen = nil
+        }
+        state.capture?.output?.buffer.stop()
         state = next
         let picker = SCContentSharingPicker.shared
         picker.remove(self)
         picker.isActive = false
+        notify?()
     }
 
     nonisolated func contentSharingPicker(_ picker: SCContentSharingPicker, didCancelFor stream: SCStream?) {

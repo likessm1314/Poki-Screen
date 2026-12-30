@@ -108,7 +108,7 @@ targets:
         NSCameraUsageDescription: Poki uses the camera to take photos for messages and scan QR codes to connect your Mac.
         NSMicrophoneUsageDescription: Poki listens while you talk to it in Voice, and sends that audio to OpenAI to understand what you ask.
         NSSpeechRecognitionUsageDescription: Poki uses speech recognition for dictation, to transcribe app audio on this iPhone, and to turn your recording into a text task if live voice can’t connect.
-        NSScreenCaptureUsageDescription: Poki listens to app audio you choose to share so it can answer questions about it.
+        NSScreenCaptureUsageDescription: Share app audio or your screen with Poki. When voice checks the screen, pictures may be sent to your model.
         # The voice bridge runs on the person's Mac on the local network, over plain HTTP.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

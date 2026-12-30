@@ -1,6 +1,14 @@
 # Poki Screen
 
-Unofficial iOS development build based on [Poki 0.5.7](https://github.com/JosssphZhou/poki/tree/app-0.5.7) (AGPL-3.0-only). Modified 2026-12-30. The only active workflow builds an unsigned external IPA for local signing. Upstream release automation is archived under .github/upstream-workflows. Original documentation follows.
+Unofficial iOS development build based on [Poki 0.5.7](https://github.com/JosssphZhou/poki/tree/app-0.5.7) (AGPL-3.0-only). Modified 2026-12-30. The only active workflow builds an unsigned external IPA for local signing. Upstream release automation is archived under .github/upstream-workflows.
+
+On an iPhone with iOS 27 or newer, start Fast Voice using an image-capable model or standard ChatGPT voice. Tap **Share Screen**, read the prompt, then approve full-display sharing with iOS. Switch to a non-sensitive app. Ask what is visible and return to check the number of shared frames used. Stop from the voice bar or iOS. Stopping an active share ends that voice session.
+
+The screen output samples at most twice a second and stores the latest JPEG in memory. Only an eligible voice screen read can use this picture, including a partial-transcript pre-read. The normal model connection, current UI tree and approval flow remain in place. This is on-demand image input. If a fresh picture is unavailable, Poki can still perform its regular screen reads. Notifications may be visible. The counter tracks local attachments, not server acknowledgments.
+
+For local installation, use the external IPA and matching signing archive from the same Actions run with Poki Setup. This variant does not publish to the upstream release channel.
+
+Original documentation follows.
 
 ---
 

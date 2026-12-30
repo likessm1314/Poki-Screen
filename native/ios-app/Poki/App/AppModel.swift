@@ -516,7 +516,9 @@ final class AppModel {
                     if computerPrepared, !imageMounted(), !PhoneCapabilities.isBasicTool(name) {
                         return VoicePhoneResult(text: "not_sent: \(Self.preparationNeeded)", failed: true, screen: nil)
                     }
-                    return VoicePhoneResult(await core.tool(name, arguments: arguments))
+                    return VoicePhoneResult(await VoiceScreenSharing.read(name, arguments: arguments) { args in
+                        await core.tool(name, arguments: args)
+                    })
                 }
                 guard name == "open_app" else { return await tool(name, arguments) }
                 return await VoiceApps.openResult(arguments, tool: tool, openLink: { url in
@@ -530,7 +532,9 @@ final class AppModel {
             if TalkRehearsal.asked { return VoicePhoneResult(fastVoice: await TalkRehearsal.step(name: name, arguments: arguments)) }
             #endif
             return await PhoneOperationCancellation.$current.withValue(cancellation) {
-                VoicePhoneResult(fastVoice: await core.fastVoiceTool(name, arguments: arguments))
+                VoicePhoneResult(fastVoice: await VoiceScreenSharing.read(name, arguments: arguments) { args in
+                    await core.fastVoiceTool(name, arguments: args)
+                })
             }
         }
         voice = VoiceModel(clearTap: { text, bundle, name in await core.clearTap(on: text, inApp: bundle, named: name, waiting: VoiceModel.approvalWait) },

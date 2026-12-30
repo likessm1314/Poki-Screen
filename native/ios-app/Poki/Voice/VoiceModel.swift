@@ -1469,6 +1469,9 @@ final class VoiceModel {
     /// tap ends it instead of starting another one.
     var isOn: Bool { liveCloseTimeout == nil && (link != nil || dictation != nil || openingDictation != nil || fastVoiceStatus != nil || fastVoiceTask != nil || isConnecting) }
     var isFastVoiceActive: Bool { fastVoiceStatus != nil || fastVoiceTask != nil || fastVoiceSession != nil }
+    var canShareScreen: Bool {
+        isOn && !isConnecting && appAudio == nil && (isFastVoiceActive || (usesCodexLive && ready))
+    }
     private var isConnecting: Bool { if case .connecting = phase { return true }; return false }
 
     var fastVoiceEnabled: Bool { FastVoiceSettings.isEnabled(in: storage) }
@@ -2357,6 +2360,7 @@ final class VoiceModel {
     /// Drops the connection and the state of its turns; calls already running keep running. The lines of
     /// the conversation are kept for one opened soon after, before the chat takes them.
     private func endSession() {
+        VoiceScreenSharing.endSession()
         if backgroundRecordingGrant?.session == session {
             backgroundRecordingGrant = nil
         }
@@ -7061,6 +7065,7 @@ extension VoiceModel {
             || fastVoiceCancellation != nil
             || fastVoiceSession != nil
         guard wasActive else { return }
+        VoiceScreenSharing.endSession()
         log.add("voice", "fast voice stop provider=\(fastVoiceProviderName) state=\(fastVoiceConnectionState) nonzero=\(fastVoiceAudio?.hasObservedNonZeroInput == true) \(VoiceAudioSessionSnapshot.current().summary)")
         fastVoiceSession = nil
         fastVoiceTurn &+= 1

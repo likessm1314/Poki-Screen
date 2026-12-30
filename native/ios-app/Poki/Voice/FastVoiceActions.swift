@@ -642,6 +642,7 @@ final class FastVoiceActions {
     """
 
     private struct PrewarmedScreen {
+        let revision: VoiceScreenFrames.Revision
         let answer: PokiCore.ToolAnswer
         let timestamp: TimeInterval
         let generation: UInt64
@@ -998,7 +999,10 @@ final class FastVoiceActions {
         guard !permanentlyCancelled, activeRunGeneration == nil, cleaned.count >= 2 else { return }
         guard !FastVoiceFastPath.shouldSkipScreenPrewarm(cleaned) else { return }
         let generation = activeGeneration
+        let revision = VoiceScreenSharing.revision
+        guard revision != .waiting else { cachedPrewarm = nil; return }
         if let existing = cachedPrewarm,
+           existing.revision.canReuse(revision),
            existing.generation == generation,
            uptime() - existing.timestamp < prewarmTTL {
             return
@@ -1023,7 +1027,8 @@ final class FastVoiceActions {
                   !answer.waitingForOwner else {
                 return nil
             }
-            return PrewarmedScreen(answer: answer, timestamp: self.uptime(), generation: generation)
+            guard revision.canReuse(VoiceScreenSharing.revision) else { return nil }
+            return PrewarmedScreen(revision: revision, answer: answer, timestamp: self.uptime(), generation: generation)
         }
         prewarmTask = task
         let result = await task.value
@@ -1720,6 +1725,7 @@ final class FastVoiceActions {
         guard let cached = cachedPrewarm else { return nil }
         cachedPrewarm = nil
         guard cached.generation == expectedGeneration,
+              cached.revision.canReuse(VoiceScreenSharing.revision),
               uptime() - cached.timestamp <= prewarmTTL else {
             return nil
         }

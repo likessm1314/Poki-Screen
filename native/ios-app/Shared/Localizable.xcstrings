@@ -1,6 +1,182 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Voice Screen Sharing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语音共享屏幕"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "語音共享螢幕"
+          }
+        }
+      }
+    },
+    "Up to 2 frames per second": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每秒最多采集 2 帧"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每秒最多擷取 2 幀"
+          }
+        }
+      }
+    },
+    "Start Fast Voice or ChatGPT voice, then tap Share Screen above the microphone. Pictures are sent to your model when it checks the screen.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始极速语音或 ChatGPT 语音后，点麦克风上方的「共享屏幕」。需要看屏幕时，Poki 会把画面发给你使用的模型。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始極速語音或 ChatGPT 語音後，點麥克風上方的「共享螢幕」。需要看螢幕時，Poki 會把畫面傳給你使用的模型。"
+          }
+        }
+      }
+    },
+    "Sharing Screen": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在共享屏幕"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在共享螢幕"
+          }
+        }
+      }
+    },
+    "Shared frames used": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已使用共享画面次数"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已使用共享畫面次數"
+          }
+        }
+      }
+    },
+    "Waiting for iOS": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在等待系统确认"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在等待系統確認"
+          }
+        }
+      }
+    },
+    "Screen sharing unavailable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法共享屏幕"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暫時無法共享螢幕"
+          }
+        }
+      }
+    },
+    "Stop & End Voice": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止共享并结束语音"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止共享並結束語音"
+          }
+        }
+      }
+    },
+    "Share Screen": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享屏幕"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享螢幕"
+          }
+        }
+      }
+    },
+    "Share your entire screen?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要共享整个屏幕吗？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要共享整個螢幕嗎？"
+          }
+        }
+      }
+    },
+    "Poki keeps the latest picture in memory. When voice checks the screen, including while you speak, pictures may go to your model. Notifications can be visible. Stop sharing to end voice.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poki 在内存里保留最新一帧。语音读屏时，包括你说话期间的预读，可能会把画面发给模型。通知也可能被看到。停止共享会同时结束语音。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poki 在記憶體裡保留最新一幀。語音讀取螢幕時，包括你說話期間的預讀，可能會把畫面傳給模型。通知也可能被看到。停止共享會同時結束語音。"
+          }
+        }
+      }
+    },
     "Pass screen text or a screenshot to Save Screen to History.": {
       "localizations": {
         "zh-Hans": {
