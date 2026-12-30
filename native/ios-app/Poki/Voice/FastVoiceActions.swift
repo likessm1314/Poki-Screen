@@ -1072,6 +1072,8 @@ final class FastVoiceActions {
     /// PokiCore operations via `PhoneOperationCancellation`.
     func run(
         _ transcript: String,
+        onlyLaunch: Bool = false,
+        alreadyOpened: String? = nil,
         onEvent: @escaping @MainActor (FastVoiceActionEvent) -> Void
     ) async -> FastVoiceRunOutcome {
         let goal = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1100,7 +1102,10 @@ final class FastVoiceActions {
             }
         }
 
-        if let fastAction = FastVoiceFastPath.match(goal) {
+        if alreadyOpened == nil, let fastAction = FastVoiceFastPath.match(goal) {
+            if onlyLaunch {
+                guard case .openApp = fastAction else { return .cancelled }
+            }
             if let outcome = await executeFastPath(
                 fastAction,
                 generation: myGeneration,
@@ -1120,10 +1125,14 @@ final class FastVoiceActions {
             guard isCurrentRun(myGeneration, opCancel: opCancel) else { return .cancelled }
         }
 
+        guard !onlyLaunch else { return .cancelled }
         var initialScreen: PokiCore.ToolAnswer?
         var initialCompletedActions: [String] = []
         var initialLaunchedApp: (bundleID: String, remainingGoal: String)?
-        if let leading = FastVoiceFastPath.matchLeadingAppLaunch(goal) {
+        if let alreadyOpened {
+            initialCompletedActions = ["launch \(alreadyOpened)"]
+            initialLaunchedApp = (bundleID: alreadyOpened, remainingGoal: goal)
+        } else if let leading = FastVoiceFastPath.matchLeadingAppLaunch(goal) {
             let bundleID = leading.bundleID
             let action: JSON = ["launch": ["bundle": .string(bundleID)]]
             switch await performDirectAction(
@@ -1154,7 +1163,7 @@ final class FastVoiceActions {
         let loopResult = await runStreamingLoop(
             goal: goal,
             generation: myGeneration,
-            prewarmGeneration: (supersedingPriorRun || initialScreen != nil) ? nil : priorPrewarmGeneration,
+            prewarmGeneration: (supersedingPriorRun || initialScreen != nil || alreadyOpened != nil) ? nil : priorPrewarmGeneration,
             opCancel: opCancel,
             initialScreen: initialScreen,
             initialCompletedActions: initialCompletedActions,
@@ -1394,6 +1403,9 @@ final class FastVoiceActions {
 
         if latestScreen.isError { return .failed(VoiceDirect.scrubSecrets(latestScreen.text)) }
 
+        if initialScreen == nil, let launched = initialLaunchedApp, latestScreen.readApp != launched.bundleID {
+            return Self.actionFailure("launch")
+        }
         var scrollCount = 0
         var completedActions = initialCompletedActions
         var turnNotes: [String] = []

@@ -9,6 +9,7 @@ final class ScreenCompanion {
     static let shared = ScreenCompanion()
     static let preference = "poki.screen.offerOnLaunch"
     @ObservationIgnored var offered = false
+    @ObservationIgnored private weak var host: AppModel?
     @ObservationIgnored private var monitor: Task<Void, Never>?
     @ObservationIgnored private var observation: Task<Void, Never>?
     @ObservationIgnored private var generation = UUID()
@@ -40,6 +41,10 @@ final class ScreenCompanion {
         latest = nil
         collected = 0
         active = false
+        if let host {
+            Task { @MainActor [weak host] in host?.endDisplaySession() }
+            self.host = nil
+        }
         automatic = false
         waitingForPhone = false
         modelID = nil
@@ -129,7 +134,8 @@ final class ScreenCompanion {
                 }
                 if !self.active {
                     self.active = true
-                    if !app.hasOpenInProcessSession { app.prepareForTask() }
+                    self.host = app
+                    app.beginDisplaySession()
                 }
                 self.waitingForPhone = !app.hasOpenInProcessSession
                 if self.latest != nil {
@@ -157,9 +163,9 @@ final class ScreenCompanion {
             defer { if self.generation == id { self.observation = nil } }
             let result = await app.validateSharedDisplay()
             guard !Task.isCancelled, self.generation == id else { return }
-            guard let answer = result, let size = Self.eligibleSize(answer), app.canObserveSharedDisplay,
+            guard let (bundle, size) = result, app.canObserveSharedDisplay,
                   AppAudioCapture.shared.runningScreen === output, let model = self.modelID,
-                  let current = output.frames.matching(.ready(frame.revision), bundle: answer.readApp,
+                  let current = output.frames.matching(.ready(frame.revision), bundle: bundle,
                       width: size.width, height: size.height, now: self.now) else {
                 self.pace.skip()
                 return

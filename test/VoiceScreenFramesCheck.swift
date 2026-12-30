@@ -74,6 +74,17 @@ struct VoiceScreenFramesCheck {
         precondition(QuickClause.parse("发送消息给小张") == nil)
         precondition(QuickClause.parse("打开微信，然后给他发消息")?.command == "打开微信")
         precondition(QuickClause.parse("打开淘宝", final: true)?.remainder == "")
+        precondition(QuickClause.parse("打开淘宝然后")?.command == "打开淘宝")
+        precondition(QuickClause.parse("打开淘宝，然后搜耳机")?.remainder == "搜耳机")
+        precondition(QuickClause.parse("帮我打开微信，")?.command == "打开微信")
+        precondition(QuickClause.parse("打开微信，还是算了") == nil)
+        precondition(QuickClause.parse("打开微信，取消") == nil)
+        precondition(QuickClause.parse("打开微信，然后付款吗") == nil)
+        precondition(QuickClause.parse("打开淘宝的订单") == nil)
+        precondition(QuickClause.parse("请问能打开淘宝吗") == nil)
+        precondition(QuickClause.parse("先打开支付宝，等一下") == nil)
+        precondition(QuickClause.parse("打开微信，输入123")?.command == "打开微信")
+        precondition(QuickClause.parse("Open Maps then find a cafe")?.remainder == "find a cafe")
         print("Shared display, pacing and first-clause checks passed")
     }
 }

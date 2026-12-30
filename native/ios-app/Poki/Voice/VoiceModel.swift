@@ -581,6 +581,7 @@ final class VoiceModel {
     private var earlyCommand: String?
     private var earlyLaunch: Task<FastVoiceRunOutcome, Never>?
     private var earlyStarted = false
+    private var launchedThisUtterance = false
 
     private func resetEarlyLaunch(cancel: Bool) {
         if cancel {
@@ -600,6 +601,7 @@ final class VoiceModel {
         }
         guard earlyCommand != clause.command else { return true }
         resetEarlyLaunch(cancel: true)
+        guard !launchedThisUtterance else { return false }
         earlyCommand = clause.command
         earlyLaunch = Task { @MainActor [weak self, weak actions] in
             do { try await Task.sleep(for: .milliseconds(220)) } catch { return .cancelled }
@@ -607,8 +609,9 @@ final class VoiceModel {
                   self.fastVoiceExecutingTurn == nil, self.earlyCommand == clause.command,
                   !Task.isCancelled, !PKInProcess.shared().screenLocked() else { return .cancelled }
             self.earlyStarted = true
+            self.launchedThisUtterance = true
             self.log.add("voice", "fast voice first clause started before final transcription")
-            return await actions.run(clause.command) { _ in }
+            return await actions.run(clause.command, onlyLaunch: true) { _ in }
         }
         return true
     }
@@ -6800,6 +6803,7 @@ extension VoiceModel {
             var recordedFirstAction = false
             var confirmedSteps = 0
             var goal = cleaned
+            var alreadyOpened: String?
             var firstResult: FastVoiceRunOutcome?
             if let launched, let clause {
                 let result = await withTaskCancellationHandler {
@@ -6810,8 +6814,13 @@ extension VoiceModel {
                 guard self.fastVoiceSession == number, self.fastVoiceExecutingTurn == turn, !Task.isCancelled else { return }
                 switch result {
                 case .completed, .dispatched:
-                    goal = clause.remainder
-                    if goal.isEmpty { firstResult = result }
+                    if case .openApp(let bundleID) = FastVoiceFastPath.match(clause.command) {
+                        alreadyOpened = bundleID
+                        goal = clause.remainder
+                        if goal.isEmpty { firstResult = result }
+                    } else {
+                        firstResult = .cancelled
+                    }
                 default:
                     firstResult = result
                 }
@@ -6820,7 +6829,7 @@ extension VoiceModel {
             if let firstResult {
                 outcome = firstResult
             } else {
-                outcome = await actions.run(goal) { [weak self] event in
+                outcome = await actions.run(goal, alreadyOpened: alreadyOpened) { [weak self] event in
                     guard let self,
                           self.session == number,
                           self.fastVoiceSession == number,
@@ -6909,6 +6918,7 @@ extension VoiceModel {
 
     private func retireFastVoiceTranscriber() {
         resetEarlyLaunch(cancel: true)
+        launchedThisUtterance = false
         fastVoicePrewarmTask?.cancel()
         fastVoicePrewarmTask = nil
         fastVoiceConnectTask?.cancel()

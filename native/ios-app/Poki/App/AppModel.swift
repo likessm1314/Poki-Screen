@@ -913,9 +913,29 @@ final class AppModel {
         !InProcessWDA.automationDeclined && !PKInProcess.shared().screenLocked()
     }
 
-    func validateSharedDisplay() async -> PokiCore.ToolAnswer? {
-        guard canObserveSharedDisplay else { return nil }
-        return await core.callTool("look", arguments: #"{"picture":false,"light":true}"#)
+    func validateSharedDisplay() async -> (bundle: String, size: ScreenSize)? {
+        guard canObserveSharedDisplay, handoffText == nil else { return nil }
+        return await core.inspectSharedDisplay()
+    }
+
+    func beginDisplaySession() {
+        guard ScreenCompanion.shared.active, !ownerPaused, !probeDriven,
+              !PhoneOperationCancellation.stopped, !InProcessWDA.automationDeclined,
+              !passcodeConfirmationPending, handoffText == nil, automationPath == .inProcess,
+              !PKInProcess.shared().screenLocked(), !hasOpenInProcessSession else { return }
+        if !sessionOn {
+            guard computerPrepared || setup.loopback != .none else { return }
+            startSession()
+            return
+        }
+        wakeRunner(asked: "Screen sharing started", updateActivity: false)
+    }
+
+    func endDisplaySession() {
+        guard !ScreenCompanion.shared.active, !voice.isOn, !ownerPaused,
+              hasOpenInProcessSession, !inProcessWarming, outsideAgentsAtWork.isEmpty,
+              stepUnderWay == nil, endingTasks == 0 else { return }
+        closeAfterTask("Screen sharing ended")
     }
 
     func prepareForTask() {
@@ -1669,6 +1689,9 @@ final class AppModel {
             pendingFastVoiceWake = false
             pendingPrepareForTask = false
             warmUpForFastVoice()
+        } else if ScreenCompanion.shared.active, !probeDriven {
+            pendingPrepareForTask = false
+            beginDisplaySession()
         } else if pendingPrepareForTask, automationPath == .inProcess, runnerPaused, !probeDriven {
             pendingPrepareForTask = false
             runnerPaused = false
@@ -1706,7 +1729,7 @@ final class AppModel {
     }
 
     private func restIfUnused(now: Date) {
-        guard sessionOn, !inFront, !resting, runnerPaused, now.timeIntervalSince(lastAgentActivity) >= 10,
+        guard !ScreenCompanion.shared.active, sessionOn, !inFront, !resting, runnerPaused, now.timeIntervalSince(lastAgentActivity) >= 10,
               activeRelay == nil, LocalComputers.trusted.isEmpty, connectionAsk == nil, !pairingUnderWay,
               !background.historyHold, computerPrepared || !HistoryCapture.isEnabled, inProcessOpensInFlight == 0, !inProcessWarming,
               !chatTaskActive, !(AskPoki.app === self && AskPoki.chat?.running == true), !voice.isOn,
@@ -2176,7 +2199,7 @@ final class AppModel {
     }
 
     private func closeBecausePokiOpened() {
-        guard automationPath == .inProcess, sessionOn, !runnerPaused, inProcessSession == .open, !inProcessWarming,
+        guard !ScreenCompanion.shared.active, automationPath == .inProcess, sessionOn, !runnerPaused, inProcessSession == .open, !inProcessWarming,
               !chatTaskActive, outsideAgentsAtWork.isEmpty, !voice.isOn,
               stepUnderWay == nil, approvals.isEmpty, !probeDriven, endingTasks == 0 else { return }
         log.add("runner", "Poki is in front: closing the automation session at once; the banner goes with it")
@@ -2220,7 +2243,7 @@ final class AppModel {
     }
 
     private func closeAfterTask(_ why: String) {
-        guard automationPath == .inProcess, sessionOn, !runnerPaused, !chatTaskActive, approvals.isEmpty,
+        guard !ScreenCompanion.shared.active, automationPath == .inProcess, sessionOn, !runnerPaused, !chatTaskActive, approvals.isEmpty,
               handoffText == nil, activityText == "Idle" else { return }
         log.add("runner", "\(why): closing the automation session at once; the banner goes with it")
         ownerPaused = false
@@ -2344,7 +2367,7 @@ final class AppModel {
     /// The in-process session stands by when idle with Poki in front too: it opens again on the next
     /// phone step. Never during the chat's task, during voice, or while Split View work is under way.
     private var canStandByWhenIdle: Bool {
-        sessionOn && !runnerPaused && (automationPath == .inProcess || !inFront) && idleStopSeconds > 0 && approvals.isEmpty
+        !ScreenCompanion.shared.active && sessionOn && !runnerPaused && (automationPath == .inProcess || !inFront) && idleStopSeconds > 0 && approvals.isEmpty
             && activityText == "Idle" && !chatTaskActive && !voice.isOn && endingTasks == 0
             && !(preparingCellularImage && inProcessSession == .idle)
             && !(AskPoki.app === self && AskPoki.chat?.isRunningInSplitView == true)

@@ -859,6 +859,27 @@ public final class PokiCore: @unchecked Sendable {
         return answer
     }
 
+    /// Inspect an already-open local session without initiating a task, changing
+    /// numbered controls, requesting an unlock or emitting tool activity.
+    public func inspectSharedDisplay() async -> (bundle: String, size: ScreenSize)? {
+        let cancellation = PhoneOperationCancellation.automation ?? host?.automationCancellation
+        return await PhoneOperationCancellation.$automation.withValue(cancellation) {
+            guard !PhoneOperationCancellation.stopped, !Task.isCancelled, gate.tryEnter() else { return nil }
+            defer { gate.leave() }
+            guard !computer.hasLocalWorkspace, !computer.handoffWaiting, handoff == nil, pendingApproval == nil,
+                  let tree = try? await computer.runner.tree(timeout: 0.6, format: computer.config.treeFormat,
+                                                            countsAsMiss: false, appAfterSource: true),
+                  let bundle = tree.foreground.bundleID, !bundle.isEmpty, bundle != "com.apple.springboard", !config.ownApps.contains(bundle),
+                  tree.foreground.pokiPane == nil, !tree.elements.isEmpty,
+                  !tree.elements.contains(where: \.isSecure), !PhoneOperationCancellation.stopped,
+                  !Task.isCancelled else { return nil }
+            if let size = tree.screenSize { return (bundle, size) }
+            guard let size = try? await computer.runner.screenSize(timeout: 0.25),
+                  !PhoneOperationCancellation.stopped, !Task.isCancelled else { return nil }
+            return (bundle, size)
+        }
+    }
+
     /// Returns the indices of writes that were not saved. A required failure discards the whole batch.
     public func saveTaskMemories(_ writes: [TaskMemoryWrite], conversation: String, task: String) -> [Int] {
         guard !writes.isEmpty, let store = computer.memory, gate.tryEnter() else { return Array(writes.indices) }

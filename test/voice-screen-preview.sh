@@ -35,14 +35,44 @@ for lang in ['en','zh-Hans']:
     (path/'Localizable.strings').write_bytes(plistlib.dumps(pairs,fmt=plistlib.FMT_BINARY))
 PY
 codesign --force --sign - "$app"
-runtime=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys;print([x["identifier"] for x in json.load(sys.stdin)["runtimes"] if x["isAvailable"] and x["platform"]=="iOS" and x["version"].startswith("27.")][-1])')
-# Use a device supported by this runtime. The fixture constrains the controls to iPhone 14 width.
-udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys;d=[x for x in json.load(sys.stdin)["devices"].get(sys.argv[1],[]) if x["name"].startswith("iPhone") and "Duo" not in x["name"] and x["isAvailable"]];print(next((x["udid"] for x in d if x["name"]=="iPhone 14"),d[0]["udid"] if d else ""))' "$runtime")
-if [ -z "$udid" ]; then
-  device=$(xcrun simctl list devicetypes -j | python3 -c 'import json,sys;print([x["identifier"] for x in json.load(sys.stdin)["devicetypes"] if x["name"].startswith("iPhone") and "Pro" in x["name"] and "Max" not in x["name"]][-1])')
-  udid=$(xcrun simctl create ScreenPreview "$device" "$runtime")
-fi
-xcrun simctl boot "$udid"
+# Choose a bootable device on the installed runtime, including runners where
+# the only precreated simulator is incompatible with the selected Xcode.
+udid=$(python3 - <<'PY'
+import json, subprocess, sys
+
+def sim(*args):
+    return subprocess.run(['xcrun', 'simctl', *args], stdout=subprocess.PIPE, text=True)
+
+inventory = json.loads(sim('list', '-j').stdout)
+runtimes = [r for r in inventory['runtimes'] if r.get('isAvailable')
+            and r.get('platform') == 'iOS' and r['version'].startswith('27.')]
+def priority(d):
+    name = d['name']
+    return (name != 'iPhone 14', 'Duo' in name, name not in ('iPhone 17 Pro', 'iPhone 16 Pro', 'iPhone 16'), name)
+
+def boot(name, uid, booted=False):
+    print('Preview device:', name, uid, file=sys.stderr)
+    if booted or sim('boot', uid).returncode == 0:
+        print(uid)
+        sys.exit(0)
+
+for runtime in reversed(runtimes):
+    rid = runtime['identifier']
+    print('Preview runtime:', rid, file=sys.stderr)
+    devices = inventory['devices'].get(rid, [])
+    for d in sorted(devices, key=priority):
+        if d.get('isAvailable', True) and d['name'].startswith('iPhone') and 'Duo' not in d['name']:
+            boot(d['name'], d['udid'], d['state'] == 'Booted')
+    types = runtime.get('supportedDeviceTypes') or inventory['devicetypes']
+    for d in sorted(types, key=priority):
+        if not d['name'].startswith('iPhone'):
+            continue
+        created = sim('create', 'ScreenPreview', d['identifier'], rid)
+        if created.returncode == 0:
+            boot(d['name'], created.stdout.strip())
+sys.exit('No bootable iOS 27 iPhone simulator')
+PY
+)
 xcrun simctl bootstatus "$udid" -b
 xcrun simctl install "$udid" "$app"
 for lang in zh-Hans en; do

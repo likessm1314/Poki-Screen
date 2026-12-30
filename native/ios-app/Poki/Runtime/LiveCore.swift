@@ -94,6 +94,10 @@ final class LiveCore: CoreSession {
     func fastVoiceTool(_ name: String, arguments: String) async -> ToolResult { await core.fastVoiceTool(name, arguments: arguments) }
     /// `look`, `do` or `status` for the chat's model loop inside the app.
     /// `conversation`: the chat a `skills` call comes from, kept with a note as where it was heard.
+    func inspectSharedDisplay() async -> (bundle: String, size: ScreenSize)? {
+        await core.inspectSharedDisplay()
+    }
+
     func callTool(_ name: String, arguments: String, localSession: String? = nil, expectedApps: Set<String>? = nil, conversation: String? = nil, localTask: String? = nil, offeredMemoryIDs: Set<String> = [], onActionSucceeded: PokiCore.ActionSucceeded? = nil) async -> PokiCore.ToolAnswer {
         await core.callTool(name, arguments: arguments, localSession: localSession, expectedApps: expectedApps, conversation: conversation, localTask: localTask, offeredMemoryIDs: offeredMemoryIDs, onActionSucceeded: onActionSucceeded)
     }
