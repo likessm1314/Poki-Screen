@@ -25,6 +25,10 @@ struct VoiceScreenFrames {
     private var latest: Frame?
     private var after = -TimeInterval.infinity
 
+    mutating func expire(at time: TimeInterval) {
+        if let latest, time - latest.captured > Self.maxAge { self.latest = nil }
+    }
+
     mutating func invalidate(at time: TimeInterval) {
         after = max(after, time)
         latest = nil

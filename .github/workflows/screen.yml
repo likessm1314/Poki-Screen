@@ -8,6 +8,19 @@ permissions:
   contents: read
 
 jobs:
+  preview:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render the voice bar on a clean simulator
+        run: bash test/voice-screen-preview.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Voice-bar-preview
+          path: shots/*.png
+          retention-days: 5
+          if-no-files-found: error
   app:
     # The Xcode 27 image: the iOS 27.1 SDK or later, which the iPhone Duo needs (build-ipa).
     runs-on: xcode-27
@@ -26,6 +39,8 @@ jobs:
         with:
           build: ${{ steps.number.outputs.build }}
           editions: external
+      - name: Checksum signing template
+        run: cd out && shasum -a 256 Poki-signing.zip | tee -a SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: Poki-unsigned

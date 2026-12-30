@@ -34,6 +34,8 @@ struct VoiceScreenFramesCheck {
         insert(3.5)
         precondition(!token.canReuse(frames.revision(at: 3.6)))
         let fresh = frames.revision(at: 3.6)
+        frames.expire(at: 4.5)
+        precondition(frames.fresh(at: 3.7) == nil)
         insert(5)
         precondition(!fresh.canReuse(frames.revision(at: 5.01)))
         for args in [#"{"picture":false}"#, #"{"picture":"full"}"#, #"{"pane":"right"}"#,

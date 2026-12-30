@@ -2360,7 +2360,6 @@ final class VoiceModel {
     /// Drops the connection and the state of its turns; calls already running keep running. The lines of
     /// the conversation are kept for one opened soon after, before the chat takes them.
     private func endSession() {
-        VoiceScreenSharing.endSession()
         if backgroundRecordingGrant?.session == session {
             backgroundRecordingGrant = nil
         }
@@ -2380,6 +2379,7 @@ final class VoiceModel {
     }
 
     private func endVoiceConnection() {
+        VoiceScreenSharing.endSession()
         stopFastVoice()
         if usesCodexLive {
             codex.stop()

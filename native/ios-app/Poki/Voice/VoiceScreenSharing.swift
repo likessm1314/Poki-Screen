@@ -11,7 +11,7 @@ import UIKit
 @available(iOS 27, *)
 final class VoiceScreenOutput: NSObject, SCStreamOutput {
     let queue = DispatchQueue(label: "Poki.VoiceScreen", qos: .utility)
-    private let size: CGSize
+    let size: CGSize
     private let context = CIContext(options: [.cacheIntermediates: false])
     private let colors = CGColorSpaceCreateDeviceRGB()
     private var lastCapture = -TimeInterval.infinity
@@ -19,6 +19,10 @@ final class VoiceScreenOutput: NSObject, SCStreamOutput {
 
     init(size: CGSize) {
         self.size = size
+    }
+
+    @MainActor func expire() {
+        frames.expire(at: ProcessInfo.processInfo.systemUptime)
     }
 
     @MainActor func clear() {
@@ -35,6 +39,12 @@ final class VoiceScreenOutput: NSObject, SCStreamOutput {
             return
         }
 
+        if let metadata = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false)
+            as? [[SCStreamFrameInfo: Any]], let raw = metadata.first?[.status] as? Int,
+           raw != SCFrameStatus.complete.rawValue {
+            if raw != SCFrameStatus.idle.rawValue { invalidate(now) }
+            return
+        }
         let pts = sample.presentationTimeStamp.seconds
         let delay = CMClockGetTime(CMClockGetHostTimeClock()).seconds - pts
         guard delay.isFinite, delay >= -0.05, delay < VoiceScreenFrames.maxAge,

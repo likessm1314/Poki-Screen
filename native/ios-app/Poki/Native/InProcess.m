@@ -3607,17 +3607,23 @@ static NSString *PKDaemonReply(NSTimeInterval seconds, void (^send)(void (^)(NSE
 - (nullable NSString *)sharedScreenBundle {
     @try {
         uint64_t lockState = 0;
-        if (!PKReadPhoneLock(&lockState) || lockState || !_sessions.automationOn ||
-            self.selectedWorkspace || self.duoCompanionTask) return nil;
-        NSDictionary *info = nil;
-        if (![self front:&info ax:NULL code:NULL timeout:0.12] || info[@"pane"] || info[@"pokiPane"]) return nil;
-        NSString *bundle = info[@"bundleId"];
-        if (!bundle.length || [bundle isEqualToString:NSBundle.mainBundle.bundleIdentifier] ||
-            [bundle isEqualToString:@"com.apple.springboard"] ||
-            [bundle isEqualToString:@"com.apple.Passbook"] ||
-            [bundle isEqualToString:@"com.apple.Passwords"] ||
-            [PKLockScreenOnlyBundles() containsObject:bundle]) return nil;
-        return bundle;
+        if (!PKReadPhoneLock(&lockState) || lockState || self.selectedWorkspace || self.duoCompanionTask) return nil;
+        // Read only an already enabled session. Never prepare one from a capture callback.
+        uint64_t generation = 0;
+        id session = [_sessions enabledSessionWithGeneration:&generation];
+        if (!session) return nil;
+        NSString *visible = nil;
+        for (id element in PKActiveApplications([self accessibilityFor:generation])) {
+            int pid = PKAXPid(element);
+            if (pid <= 0 || pid == getpid()) return nil;
+            NSString *bundle = [self bundleForPID:pid session:session];
+            if (!bundle.length) return nil;
+            if ([bundle isEqualToString:@"com.apple.springboard"] || [PKLockScreenOnlyBundles() containsObject:bundle]) continue;
+            if (visible || [bundle isEqualToString:@"com.apple.Passbook"] ||
+                [bundle isEqualToString:@"com.apple.Passwords"]) return nil;
+            visible = bundle;
+        }
+        return [_sessions isCurrent:session generation:generation] && !self.screenLocked ? visible : nil;
     } @catch (__unused NSException *exception) { return nil; }
 }
 

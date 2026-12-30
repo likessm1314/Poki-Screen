@@ -4,14 +4,14 @@ import SwiftUI
 @available(iOS 27, *)
 struct VoiceScreenSharingBar: View {
     let voice: VoiceModel
-    private let capture = AppAudioCapture.shared
+    var capture = AppAudioCapture.shared
     @State private var asking = false
 
     var body: some View {
         let running = capture.runningScreen != nil
         let pending = capture.screen != nil && !running
         HStack(spacing: 10) {
-            Image(systemName: running ? "rectangle.inset.filled.and.person.filled" : "rectangle.on.rectangle")
+            Image(systemName: running ? "rectangle.on.rectangle.fill" : "rectangle.on.rectangle")
                 .foregroundStyle(running ? Tint.green : Color.secondary)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
@@ -47,6 +47,7 @@ struct VoiceScreenSharingBar: View {
         .buttonStyle(.bordered)
         .buttonBorderShape(.capsule)
         .controlSize(.regular)
+        .padding(.vertical, 6)
         .padding(.horizontal, 12)
         .frame(minHeight: 50)
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))

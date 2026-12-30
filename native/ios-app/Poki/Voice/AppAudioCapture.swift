@@ -32,6 +32,7 @@ final class AppAudioCapture: NSObject, SCContentSharingPickerObserver, SCStreamD
     private(set) var screenUses = 0
 
     func usedScreen() { screenUses += 1 }
+    @ObservationIgnored private var lockWatch: Task<Void, Never>?
     @ObservationIgnored private var onScreenStopped: (() -> Void)?
 
     var runningScreen: VoiceScreenOutput? {
@@ -126,8 +127,10 @@ final class AppAudioCapture: NSObject, SCContentSharingPickerObserver, SCStreamD
         guard filter.style == .display else { finish(.failed); return }
         let config = SCStreamConfiguration()
         let output: AudioOutput?
-        if screen != nil {
+        if let screen {
             config.capturesAudio = false
+            config.width = Int(screen.size.width * 2)
+            config.height = Int(screen.size.height * 2)
             config.minimumFrameInterval = CMTime(value: 1, timescale: 2)
             output = nil
         } else {
@@ -152,12 +155,28 @@ final class AppAudioCapture: NSObject, SCContentSharingPickerObserver, SCStreamD
                 return
             }
             state = .running(capture)
+            if screen != nil {
+                // iOS can stop delivering frames as soon as the display locks.
+                lockWatch = Task { [weak self] in
+                    while !Task.isCancelled {
+                        do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+                        guard let self, let output = self.runningScreen else { return }
+                        if PKInProcess.shared().screenLocked() {
+                            self.stopScreen()
+                            return
+                        }
+                        output.expire()
+                    }
+                }
+            }
         } catch {
             if state.capture?.stream === stream { finish(.failed) }
         }
     }
 
     private func finish(_ next: State) {
+        lockWatch?.cancel()
+        lockWatch = nil
         let notify = runningScreen != nil ? onScreenStopped : nil
         onScreenStopped = nil
         if let screen {
