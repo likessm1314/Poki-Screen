@@ -1,4 +1,4 @@
-#if os(iOS) && canImport(ScreenCaptureKit)
+#if os(iOS) && (canImport(ScreenCaptureKit) || SCREEN_BAR_PREVIEW)
 import SwiftUI
 
 @available(iOS 27, *)

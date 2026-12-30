@@ -8,7 +8,10 @@ mkdir -p "$app" shots
 src=native/ios-app
 # Theme uses this shared initializer. Keep unrelated Live Activity types out of the fixture.
 { echo 'import SwiftUI'; sed -n '/^extension Color {$/,/^}/p' "$src/Shared/ActivityTheme.swift"; } > build/PreviewColor.swift
-xcrun --sdk iphonesimulator swiftc -parse-as-library -DPOKI_APP \
+# Some simulator SDKs omit ScreenCaptureKit. Validate the device SDK independently.
+printf 'import ScreenCaptureKit\n' > build/DeviceCapture.swift
+xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios27.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" build/DeviceCapture.swift
+xcrun --sdk iphonesimulator swiftc -parse-as-library -DPOKI_APP -DSCREEN_BAR_PREVIEW \
   -target "$(uname -m)-apple-ios27.0-simulator" -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
   build/PreviewColor.swift "$src/Shared/Typeface.swift" "$src/Poki/App/Theme.swift" \
   "$src/Poki/Voice/VoiceScreenSharingBar.swift" test/VoiceScreenBarPreview.swift -o "$app/ScreenPreview"
