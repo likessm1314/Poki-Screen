@@ -37,5 +37,5 @@ final class AppAudioBuffer {
     _ = AppAudioCapture.shared.runningScreen
 }
 SWIFT
-xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios18.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" \
+xcrun --sdk iphoneos swiftc -typecheck -whole-module-optimization -target arm64-apple-ios18.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" \
   "$src/AppAudioCapture.swift" "$src/VoiceScreenFrames.swift" build/capture-check/*.swift

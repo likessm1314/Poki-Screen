@@ -131,7 +131,6 @@ final class AppAudioCapture: NSObject, SCContentSharingPickerObserver, SCStreamD
             config.capturesAudio = false
             config.width = Int(screen.size.width * 2)
             config.height = Int(screen.size.height * 2)
-            config.minimumFrameInterval = CMTime(value: 1, timescale: 2)
             output = nil
         } else {
             config.capturesAudio = true

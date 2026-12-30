@@ -15,6 +15,7 @@ final class VoiceScreenOutput: NSObject, SCStreamOutput {
     private let context = CIContext(options: [.cacheIntermediates: false])
     private let colors = CGColorSpaceCreateDeviceRGB()
     private var lastCapture = -TimeInterval.infinity
+    private var lastCheck = -TimeInterval.infinity
     @MainActor private(set) var frames = VoiceScreenFrames()
 
     init(size: CGSize) {
@@ -32,6 +33,10 @@ final class VoiceScreenOutput: NSObject, SCStreamOutput {
     func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .screen else { return }
         let now = ProcessInfo.processInfo.systemUptime
+        // The iPhoneOS 27.2 SDK does not offer minimumFrameInterval. Drop extra
+        // callbacks before checking the foreground app, scaling or encoding pixels.
+        guard now - lastCheck >= VoiceScreenFrames.interval else { return }
+        lastCheck = now
         if PKInProcess.shared().screenLocked() {
             Task { @MainActor [weak self] in
                 if let self, AppAudioCapture.shared.screen === self { AppAudioCapture.shared.stopScreen() }
@@ -53,8 +58,7 @@ final class VoiceScreenOutput: NSObject, SCStreamOutput {
             return
         }
         let captured = now - max(0, delay)
-        // ScreenCaptureKit limits delivery. Also discard queued duplicates on the output queue.
-        guard captured - lastCapture >= VoiceScreenFrames.interval - 0.01 else { return }
+        guard captured > lastCapture else { return }
         lastCapture = captured
         let image = CIImage(cvPixelBuffer: buffer)
         let extent = image.extent
