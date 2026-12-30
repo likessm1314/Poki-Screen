@@ -1,3 +1,9 @@
+# Poki Screen
+
+Unofficial iOS development build based on [Poki 0.5.7](https://github.com/JosssphZhou/poki/tree/app-0.5.7) (AGPL-3.0-only). Modified 2026-12-30. The only active workflow builds an unsigned external IPA for local signing. Upstream release automation is archived under .github/upstream-workflows. Original documentation follows.
+
+---
+
 <p align="center">
   <a href="https://poki.bot"><img src="docs/images/poki-hero.gif" width="100%" alt="Poki uses your iPhone like you do. An agent that taps, types and swipes on your real iPhone."></a>
 </p>
