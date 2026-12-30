@@ -6,9 +6,11 @@ sudo xcode-select -s "$(sed -n 's/^developer-dir=//p' <<< "$selected")"
 app=build/ScreenPreview.app
 mkdir -p "$app" shots
 src=native/ios-app
+# Theme uses this shared initializer. Keep unrelated Live Activity types out of the fixture.
+{ echo 'import SwiftUI'; sed -n '/^extension Color {$/,/^}/p' "$src/Shared/ActivityTheme.swift"; } > build/PreviewColor.swift
 xcrun --sdk iphonesimulator swiftc -parse-as-library -DPOKI_APP \
   -target "$(uname -m)-apple-ios27.0-simulator" -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
-  "$src/Shared/Typeface.swift" "$src/Poki/App/Theme.swift" \
+  build/PreviewColor.swift "$src/Shared/Typeface.swift" "$src/Poki/App/Theme.swift" \
   "$src/Poki/Voice/VoiceScreenSharingBar.swift" test/VoiceScreenBarPreview.swift -o "$app/ScreenPreview"
 cp "$src"/Shared/Fonts/*.ttf "$app/"
 python3 - "$app" <<'PY'
