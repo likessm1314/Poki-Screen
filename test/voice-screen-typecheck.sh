@@ -2,6 +2,8 @@
 set -euo pipefail
 # SDK compile check, independent of the full app's Rust and Swift dependencies.
 # Only the release build links the real phone and tool implementations.
+selected="$(python3 scripts/release/release-toolchain.py select-xcode --manifest config/release-toolchain.json --format github-output)"
+sudo xcode-select -s "$(sed -n 's/^developer-dir=//p' <<< "$selected")"
 src=native/ios-app/Poki/Voice
 mkdir -p build/capture-check
 sed '/^import PokiCore$/d' "$src/VoiceScreenSharing.swift" > build/capture-check/VoiceScreenSharing.swift

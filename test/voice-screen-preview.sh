@@ -37,7 +37,7 @@ PY
 codesign --force --sign - "$app"
 runtime=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys;print([x["identifier"] for x in json.load(sys.stdin)["runtimes"] if x["isAvailable"] and x["platform"]=="iOS" and x["version"].startswith("27.")][-1])')
 # Use a device supported by this runtime. The fixture constrains the controls to iPhone 14 width.
-udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys;d=[x for x in json.load(sys.stdin)["devices"].get(sys.argv[1],[]) if x["name"].startswith("iPhone") and x["isAvailable"]];print(next((x["udid"] for x in d if x["name"]=="iPhone 14"),d[0]["udid"] if d else ""))' "$runtime")
+udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys;d=[x for x in json.load(sys.stdin)["devices"].get(sys.argv[1],[]) if x["name"].startswith("iPhone") and "Duo" not in x["name"] and x["isAvailable"]];print(next((x["udid"] for x in d if x["name"]=="iPhone 14"),d[0]["udid"] if d else ""))' "$runtime")
 if [ -z "$udid" ]; then
   device=$(xcrun simctl list devicetypes -j | python3 -c 'import json,sys;print([x["identifier"] for x in json.load(sys.stdin)["devicetypes"] if x["name"].startswith("iPhone") and "Pro" in x["name"] and "Max" not in x["name"]][-1])')
   udid=$(xcrun simctl create ScreenPreview "$device" "$runtime")
@@ -48,5 +48,5 @@ xcrun simctl install "$udid" "$app"
 for lang in zh-Hans en; do
   xcrun simctl launch --terminate-running-process "$udid" org.pokiscreen.preview -AppleLanguages "($lang)"
   sleep 5
-  xcrun simctl io "$udid" screenshot "shots/ScreenBar-$lang.png"
+  xcrun simctl io "$udid" screenshot "shots/ScreenBar-$lang.png" || xcrun simctl io "$udid" screenshot --display=1 "shots/ScreenBar-$lang.png"
 done

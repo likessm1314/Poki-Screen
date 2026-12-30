@@ -1,4 +1,5 @@
-name: Poki Screen IPA
+name: Poki Screen
+run-name: ${{ contains(github.event.head_commit.message, '[preview only]') && 'Voice bar preview' || 'iPhone IPA build' }} # GitHub mail identifies the job
 on:
   workflow_dispatch:
   push:
@@ -9,10 +10,13 @@ permissions:
 
 jobs:
   preview:
+    if: "contains(github.event.head_commit.message, '[preview only]') || github.event_name == 'workflow_dispatch'"
     runs-on: xcode-27
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Type-check the device screen output with the iOS SDK
+        run: bash test/voice-screen-typecheck.sh
       - name: Render the voice bar on a clean simulator
         run: bash test/voice-screen-preview.sh
       - uses: actions/upload-artifact@v4
@@ -21,8 +25,6 @@ jobs:
           path: shots/*.png
           retention-days: 5
           if-no-files-found: error
-      - name: Type-check the device screen output with the iOS SDK
-        run: bash test/voice-screen-typecheck.sh
   app:
     # Keep simulator checks cheap when only iterating on the voice bar.
     if: "!contains(github.event.head_commit.message, '[preview only]')"
@@ -43,8 +45,12 @@ jobs:
         with:
           build: ${{ steps.number.outputs.build }}
           editions: external
-      - name: Checksum signing template
-        run: cd out && shasum -a 256 Poki-signing.zip | tee -a SHA256SUMS
+      - name: Verify screen controls in the built app and checksum signing template
+        run: |
+          app=build/app-external/Build/Products/Release-iphoneos/Poki.app/Poki
+          LC_ALL=C grep -a -q -F 'voice.startScreen' "$app"
+          LC_ALL=C grep -a -q -F 'voice.stopScreen' "$app"
+          cd out && shasum -a 256 Poki-signing.zip | tee -a SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: Poki-unsigned
