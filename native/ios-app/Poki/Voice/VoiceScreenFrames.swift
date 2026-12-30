@@ -78,3 +78,60 @@ struct VoiceScreenFrames {
         return String(data: data, encoding: .utf8)
     }
 }
+
+// One live observation at a time. Keep only the latest candidate, never a queue of old screens.
+struct ScreenPace {
+    private var last: Int?
+    private var bundle = ""
+    private var next: TimeInterval = 0
+    private(set) var failures = 0
+    private(set) var inFlight = false
+    private(set) var done = 0
+    private(set) var limitReached = false
+
+    mutating func begin(_ frame: VoiceScreenFrames.Frame, now: TimeInterval) -> Bool {
+        guard !limitReached, !inFlight, now >= next,
+              now >= frame.captured, now - frame.captured <= VoiceScreenFrames.maxAge,
+              frame.bundle != bundle || last != frame.jpeg.hashValue else { return false }
+        next = now + 4
+        inFlight = true
+        return true
+    }
+
+    mutating func skip() {
+        inFlight = false
+    }
+
+    mutating func finish(_ frame: VoiceScreenFrames.Frame, success: Bool, now: TimeInterval) {
+        guard inFlight else { return }
+        inFlight = false
+        if success {
+            last = frame.jpeg.hashValue
+            bundle = frame.bundle
+            failures = 0
+            done += 1
+            limitReached = done >= 60
+        } else {
+            failures += 1
+            next = now + (failures == 1 ? 12 : 30)
+            limitReached = failures >= 3
+        }
+    }
+}
+
+struct ScreenNotes {
+    private var notes: [(time: TimeInterval, text: String)] = []
+    mutating func insert(_ text: String, now: TimeInterval) {
+        let line = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(240))
+        guard !line.isEmpty else { return }
+        if notes.last?.text == line { notes.removeLast() }
+        notes.append((now, line))
+        if notes.count > 3 { notes.removeFirst() }
+    }
+    mutating func expire(_ now: TimeInterval) {
+        notes.removeAll { $0.time > now || now - $0.time > 60 }
+    }
+    func recent(_ now: TimeInterval) -> [String] {
+        notes.filter { $0.time <= now && now - $0.time <= 60 }.map { $0.text }
+    }
+}

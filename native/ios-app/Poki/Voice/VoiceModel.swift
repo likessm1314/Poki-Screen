@@ -578,6 +578,40 @@ final class VoiceModel {
     /// between turns and on session end. Never published to Live Activities, Lock Screen, or logs.
     private(set) var fastVoiceLiveCaption: String?
     private var fastVoicePrewarmTask: Task<Void, Never>?
+    private var earlyCommand: String?
+    private var earlyLaunch: Task<FastVoiceRunOutcome, Never>?
+    private var earlyStarted = false
+
+    private func resetEarlyLaunch(cancel: Bool) {
+        if cancel {
+            earlyLaunch?.cancel()
+            if earlyStarted { fastVoiceActions?.interruptCurrentTurn() }
+        }
+        earlyLaunch = nil
+        earlyCommand = nil
+        earlyStarted = false
+    }
+
+    private func scheduleFirstClause(_ text: String, session number: Int, turn: Int, actions: FastVoiceActions) -> Bool {
+        guard fastVoiceUsesMicrophone, let clause = QuickClause.parse(text),
+              case .openApp = FastVoiceFastPath.match(clause.command) else {
+            resetEarlyLaunch(cancel: true)
+            return false
+        }
+        guard earlyCommand != clause.command else { return true }
+        resetEarlyLaunch(cancel: true)
+        earlyCommand = clause.command
+        earlyLaunch = Task { @MainActor [weak self, weak actions] in
+            do { try await Task.sleep(for: .milliseconds(220)) } catch { return .cancelled }
+            guard let self, let actions, self.fastVoiceSession == number, self.fastVoiceTurn == turn,
+                  self.fastVoiceExecutingTurn == nil, self.earlyCommand == clause.command,
+                  !Task.isCancelled, !PKInProcess.shared().screenLocked() else { return .cancelled }
+            self.earlyStarted = true
+            self.log.add("voice", "fast voice first clause started before final transcription")
+            return await actions.run(clause.command) { _ in }
+        }
+        return true
+    }
     private var fastVoiceSession: Int?
     private var fastVoiceTurn = 0
     private var fastVoiceUsesMicrophone = false
@@ -1469,30 +1503,12 @@ final class VoiceModel {
     /// tap ends it instead of starting another one.
     var isOn: Bool { liveCloseTimeout == nil && (link != nil || dictation != nil || openingDictation != nil || fastVoiceStatus != nil || fastVoiceTask != nil || isConnecting) }
     var isFastVoiceActive: Bool { fastVoiceStatus != nil || fastVoiceTask != nil || fastVoiceSession != nil }
-    var canShareScreen: Bool {
-        isOn && !isConnecting && appAudio == nil && (isFastVoiceActive || (usesCodexLive && ready))
-    }
     private var isConnecting: Bool { if case .connecting = phase { return true }; return false }
 
-    var fastVoiceEnabled: Bool { FastVoiceSettings.isEnabled(in: storage) }
+    var fastVoiceEnabled: Bool { true }
 
-    func selectMode(fast: Bool) {
-        guard fastVoiceEnabled != fast else { return }
-        if isOn {
-            // A finalized turn owns the action until it finishes, even after recording stops.
-            if fastVoiceSession == session, fastVoiceExecutingTurn != nil {
-                retireFastVoiceTranscriber()
-                fastVoiceAudio?.stop()
-                fastVoiceAudio = nil
-                holdingMicrophone = false
-            } else if fastVoiceSession == nil, hasRunningVoiceTask {
-                permanentlyYieldStandardAudio(reason: "voice mode change")
-            } else {
-                stop(ifOwningSession: session)
-            }
-        }
-        FastVoiceSettings.setEnabled(fast, in: storage)
-    }
+    // The Screen edition always uses the execution model for voice. Leave saved preferences intact.
+    func selectMode(fast: Bool) {}
 
     /// Voice can start: Fast Voice requires a usable on-device chat/vision model key (never the Mac
     /// voice bridge alone); standard Voice uses OpenAI/Gemini/ChatGPT, the Mac voice bridge, or dictation.
@@ -1741,7 +1757,7 @@ final class VoiceModel {
             }
             return false
         }
-        let context = microphone ? await recentAppAudio() : nil
+        let context: AppAudioContext? = nil
         guard isStillActive() else { return nil }
         if let foregroundRecovery, !foregroundRecovery() {
             log.add("voice", "Poki Voice: foreground retry no longer eligible")
@@ -1749,7 +1765,7 @@ final class VoiceModel {
             return nil
         }
         appAudio = context
-        if fastVoiceEnabled, appAudio == nil, !rehearsing {
+        if fastVoiceEnabled, !rehearsing {
             return await startFastVoice(
                 session: number,
                 microphone: microphone,
@@ -2379,7 +2395,6 @@ final class VoiceModel {
     }
 
     private func endVoiceConnection() {
-        VoiceScreenSharing.endSession()
         stopFastVoice()
         if usesCodexLive {
             codex.stop()
@@ -6663,6 +6678,7 @@ extension VoiceModel {
             fastVoiceFirstPartialMs = partialMs
             log.add("voice", "fast transcription first_partial_ms=\(partialMs)")
         }
+        if scheduleFirstClause(trimmedPartial, session: number, turn: turn, actions: actions) { return }
         // Keep any in-flight prewarm running without cancelling it on each new partial token;
         // FastVoiceActions.prewarm deduplicates and skips screen-independent app-launch prefixes.
         guard fastVoicePrewarmTask == nil, !Self.isFastVoiceStop(trimmedPartial),
@@ -6689,6 +6705,10 @@ extension VoiceModel {
             startNextFastVoiceTranscription(session: number)
             return
         }
+        let clause = QuickClause.parse(cleaned, final: true)
+        let reuse = earlyStarted && clause != nil && earlyCommand == clause?.command && !Self.isFastVoiceStop(cleaned)
+        let launched = reuse ? earlyLaunch : nil
+        resetEarlyLaunch(cancel: !reuse)
         let wasExecuting = fastVoiceExecutingTurn != nil
         interruptFastVoiceAction(source: "final")
         if Self.isFastVoiceStop(cleaned) {
@@ -6779,33 +6799,55 @@ extension VoiceModel {
             guard let self, self.fastVoiceSession == number, self.fastVoiceExecutingTurn == turn else { return }
             var recordedFirstAction = false
             var confirmedSteps = 0
-            let outcome = await actions.run(cleaned) { [weak self] event in
-                guard let self,
-                      self.session == number,
-                      self.fastVoiceSession == number,
-                      self.fastVoiceExecutingTurn == turn else {
-                    return
+            var goal = cleaned
+            var firstResult: FastVoiceRunOutcome?
+            if let launched, let clause {
+                let result = await withTaskCancellationHandler {
+                    await launched.value
+                } onCancel: {
+                    launched.cancel()
                 }
-                switch event {
-                case .stateChanged(let isTyping):
-                    self.fastVoiceStatus = isTyping ? .typing : .working
-                case .inputCommitted(let isTyping, let completedAtUptime):
-                    let input = self.pendingFastInput
-                    self.pendingFastInput = nil
-                    if let input, input.uptime == completedAtUptime, input.uptime >= endpointAt,
-                       let ms = Int(exactly: ((input.uptime - endpointAt) * 1000).rounded()) {
-                        confirmedSteps += 1
-                        self.log.add("voice", "fast voice timing turn=\(number) step=\(confirmedSteps) kind=\(input.kind) endpoint_ms=\(ms)")
+                guard self.fastVoiceSession == number, self.fastVoiceExecutingTurn == turn, !Task.isCancelled else { return }
+                switch result {
+                case .completed, .dispatched:
+                    goal = clause.remainder
+                    if goal.isEmpty { firstResult = result }
+                default:
+                    firstResult = result
+                }
+            }
+            let outcome: FastVoiceRunOutcome
+            if let firstResult {
+                outcome = firstResult
+            } else {
+                outcome = await actions.run(goal) { [weak self] event in
+                    guard let self,
+                          self.session == number,
+                          self.fastVoiceSession == number,
+                          self.fastVoiceExecutingTurn == turn else {
+                        return
                     }
-                    if !recordedFirstAction {
-                        recordedFirstAction = true
-                        let finishedAt = completedAtUptime ?? self.monotonicUptime()
-                        let ms = max(0, Int(((finishedAt - endpointAt) * 1000).rounded()))
-                        self.lastEndpointToFirstActionMS = ms
-                        self.lastTurnMS = ms
-                        self.log.add("voice", "fast voice endpoint_to_first_action_ms=\(ms)")
+                    switch event {
+                    case .stateChanged(let isTyping):
+                        self.fastVoiceStatus = isTyping ? .typing : .working
+                    case .inputCommitted(let isTyping, let completedAtUptime):
+                        let input = self.pendingFastInput
+                        self.pendingFastInput = nil
+                        if let input, input.uptime == completedAtUptime, input.uptime >= endpointAt,
+                           let ms = Int(exactly: ((input.uptime - endpointAt) * 1000).rounded()) {
+                            confirmedSteps += 1
+                            self.log.add("voice", "fast voice timing turn=\(number) step=\(confirmedSteps) kind=\(input.kind) endpoint_ms=\(ms)")
+                        }
+                        if !recordedFirstAction {
+                            recordedFirstAction = true
+                            let finishedAt = completedAtUptime ?? self.monotonicUptime()
+                            let ms = max(0, Int(((finishedAt - endpointAt) * 1000).rounded()))
+                            self.lastEndpointToFirstActionMS = ms
+                            self.lastTurnMS = ms
+                            self.log.add("voice", "fast voice endpoint_to_first_action_ms=\(ms)")
+                        }
+                        self.fastVoiceStatus = isTyping ? .typing : .working
                     }
-                    self.fastVoiceStatus = isTyping ? .typing : .working
                 }
             }
             guard self.session == number,
@@ -6866,6 +6908,7 @@ extension VoiceModel {
     }
 
     private func retireFastVoiceTranscriber() {
+        resetEarlyLaunch(cancel: true)
         fastVoicePrewarmTask?.cancel()
         fastVoicePrewarmTask = nil
         fastVoiceConnectTask?.cancel()
@@ -7065,7 +7108,6 @@ extension VoiceModel {
             || fastVoiceCancellation != nil
             || fastVoiceSession != nil
         guard wasActive else { return }
-        VoiceScreenSharing.endSession()
         log.add("voice", "fast voice stop provider=\(fastVoiceProviderName) state=\(fastVoiceConnectionState) nonzero=\(fastVoiceAudio?.hasObservedNonZeroInput == true) \(VoiceAudioSessionSnapshot.current().summary)")
         fastVoiceSession = nil
         fastVoiceTurn &+= 1

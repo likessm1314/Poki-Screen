@@ -104,12 +104,6 @@ enum VoiceScreenSharing {
         return .off
     }
 
-    static func endSession() {
-        #if os(iOS) && canImport(ScreenCaptureKit)
-        if #available(iOS 27, *) { AppAudioCapture.shared.stopScreen(endVoice: false) }
-        #endif
-    }
-
     /// Always run the existing tool for authorization and current controls. The optional JPEG
     /// is visual context only, never evidence for a tap, an approval, or a completed action.
     static func read(_ name: String, arguments: String,

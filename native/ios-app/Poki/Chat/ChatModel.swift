@@ -1051,7 +1051,12 @@ final class ChatModel {
         }
         let instructions = [context.text, restoredContext, prepared.continuation,
                             Harness.connectorInstructions(loop.connectorTools.isEmpty ? [] : MCPConnectors.shared.connected.map(\.name))].compactMap { $0 }.joined(separator: "\n\n")
-        return await loop.run(prepared.message.isEmpty ? Self.picturesOnly : prepared.message,
+        var request = prepared.message.isEmpty ? Self.picturesOnly : prepared.message
+        if kind == .poki, splitSession == nil, !prepared.isRetry, prepared.provider == .chatgpt,
+           let recent = ScreenCompanion.context(for: prepared.text, model: prepared.model) {
+            request += "\n\n" + recent
+        }
+        return await loop.run(request,
                                      images: prepared.images, instructions: instructions, maxTurns: Self.maxTurns,
                                      includeMemoryAttribution: includeMemoryAttribution,
                                      includeCountedScroll: includeCountedScroll,
@@ -1858,13 +1863,16 @@ final class ChatModel {
             } else {
                 phoneArguments = call.arguments
             }
-            let response = await app.runTool(call.name, arguments: phoneArguments, localSession: splitViewSession,
-                                             expectedApps: expectedSplitViewApps, localTask: localTask,
-                                             offeredMemoryIDs: Set(offeredMemories.map(\.id))) { [weak self, notesByAction] index, step, skill in
-                guard let self, self.runToken == taskToken, !self.stopAsked, notesByAction.indices.contains(index) else { return }
-                let action = notesByAction[index]
-                let ids = step.map { action.steps[$0] ?? [] } ?? action.direct
-                self.recordMemoryUse(ids, skill: skill)
+            let response = await ScreenCompanion.readChat(call.name, arguments: phoneArguments,
+                allowed: kind == .poki && !usesSplitView && messageScroll == nil) { arguments in
+                await app.runTool(call.name, arguments: arguments, localSession: splitViewSession,
+                                                 expectedApps: expectedSplitViewApps, localTask: localTask,
+                                                 offeredMemoryIDs: Set(offeredMemories.map(\.id))) { [weak self, notesByAction] index, step, skill in
+                    guard let self, self.runToken == taskToken, !self.stopAsked, notesByAction.indices.contains(index) else { return }
+                    let action = notesByAction[index]
+                    let ids = step.map { action.steps[$0] ?? [] } ?? action.direct
+                    self.recordMemoryUse(ids, skill: skill)
+                }
             }
             guard taskToken == runToken else { return response }
             messageScreen = response.isError || response.waitingForOwner ? nil : response.numberedScreen

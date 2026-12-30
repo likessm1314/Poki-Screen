@@ -904,6 +904,20 @@ final class AppModel {
 
     /// Mounting developer services does not enable Automation Mode. A probe-driven model already
     /// has the session the probe opened, so it starts no other.
+    // A passive observation must never start or wake a runner, unlock the phone, or
+    // interrupt a user task. Use the regular local authorization and secure-field checks.
+    var canObserveSharedDisplay: Bool {
+        hasOpenInProcessSession && !runnerPaused && !ownerPaused && !passcodeConfirmationPending &&
+        !chatTaskActive && !voice.midTurn && stepUnderWay == nil && outsideAgentsAtWork.isEmpty &&
+        approvals.isEmpty && endingTasks == 0 && !autoUnlock.isAttempting &&
+        !InProcessWDA.automationDeclined && !PKInProcess.shared().screenLocked()
+    }
+
+    func validateSharedDisplay() async -> PokiCore.ToolAnswer? {
+        guard canObserveSharedDisplay else { return nil }
+        return await core.callTool("look", arguments: #"{"picture":false,"light":true}"#)
+    }
+
     func prepareForTask() {
         if computerPrepared {
             if !PhoneOperationCancellation.stopped, !sessionOn, !probeDriven, imageMounted() { startSession() }
@@ -1803,6 +1817,7 @@ final class AppModel {
     }
 
     func stopSession() {
+        ScreenCompanion.stop()
         localHistory?.stop()
         invalidateAutomation()
         let awaitingAuthorization = passcodeConfirmationPending || inProcessPasscode || runner.code == "passcode"
@@ -1970,6 +1985,7 @@ final class AppModel {
     /// `fromOutside`: `stopFromOutside` has stopped the chat's task, checked the Stop is no echo of an
     /// approval's tap, and refused the approvals that wait, which end a moment later.
     func pauseRunner(reason: String = "Stopped", byOwner: Bool = true, fromOutside: Bool = false) {
+        if byOwner { ScreenCompanion.stop() }
         let splitChat = byOwner && !fromOutside && AskPoki.app === self && AskPoki.chat?.isRunningInSplitView == true ? AskPoki.chat : nil
         splitChat?.stop(endingAutomation: false)
         guard sessionOn, !runnerPaused || byOwner else { return }
@@ -2059,6 +2075,7 @@ final class AppModel {
     private func clearStuckNotice() { if problem == Self.stuckNotice { problem = nil } }
 
     func pauseByOwner() {
+        ScreenCompanion.stop()
         guard sessionOn else { return }
         if runnerPaused {
             invalidateAutomation()
@@ -2866,6 +2883,7 @@ final class AppModel {
     }
 
     func stopForManualUnlock(_ message: String) {
+        ScreenCompanion.stop()
         pauseRunner(fromOutside: true)
         if !inFront { postReply(message) }
     }

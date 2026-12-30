@@ -822,6 +822,8 @@ public final class PokiCore: @unchecked Sendable {
         public let actionFinishedAt: Date?
         public let actionFinishedUptime: Double?
         public let pictureQuality: Double?
+        /// Available only for a non-sensitive, single-app read without a requested screenshot.
+        public var sharedDisplaySize: ScreenSize? = nil
         public init(text: String, jpeg: Data?, isError: Bool, splitView: SplitViewRead? = nil, splitViewNeedsRead: Bool = false, screen: String? = nil, waitingForOwner: Bool = false, runnerStarting: Bool = false, automationAuthorizationDeclined: Bool = false, manualUnlockRequired: Bool = false, replayedSkills: [String] = [], numberedScreen: NumberedScreen? = nil, offeredMemories: [MemoryNote] = [], readApp: String? = nil, actionFinishedAt: Date? = nil, actionFinishedUptime: Double? = nil, pictureQuality: Double? = nil) {
             self.text = text; self.jpeg = jpeg; self.isError = isError; self.splitView = splitView
             self.splitViewNeedsRead = splitViewNeedsRead; self.screen = screen; self.waitingForOwner = waitingForOwner
@@ -846,13 +848,15 @@ public final class PokiCore: @unchecked Sendable {
     public func callTool(_ name: String, arguments: String, localSession: String? = nil, expectedApps: Set<String>? = nil, conversation: String? = nil, localTask: String? = nil, offeredMemoryIDs: Set<String> = [], onActionSucceeded: ActionSucceeded? = nil) async -> ToolAnswer {
         let args = (try? JSON.parse(arguments)) ?? .object([:])
         let output = await call(name, args, session: localSession, local: true, expectedApps: expectedApps, conversation: conversation, localTask: localTask ?? localSession, offeredMemoryIDs: offeredMemoryIDs, onActionSucceeded: onActionSucceeded)
-        return ToolAnswer(text: output.text, jpeg: output.jpeg, isError: output.isError, splitView: output.splitView,
+        var answer = ToolAnswer(text: output.text, jpeg: output.jpeg, isError: output.isError, splitView: output.splitView,
                           splitViewNeedsRead: output.splitViewNeedsRead, screen: output.screen, waitingForOwner: output.waitingForOwner, runnerStarting: output.runnerStarting,
                           automationAuthorizationDeclined: output.automationAuthorizationDeclined,
                           manualUnlockRequired: output.manualUnlockRequired, replayedSkills: output.replayedSkills,
                           numberedScreen: output.numberedScreen, offeredMemories: output.offeredMemories, readApp: output.readApp,
                           actionFinishedAt: output.actionFinishedAt, actionFinishedUptime: output.actionFinishedUptime,
                           pictureQuality: output.pictureQuality)
+        if !output.screenshotIsStale { answer.sharedDisplaySize = output.voiceFrameSize }
+        return answer
     }
 
     /// Returns the indices of writes that were not saved. A required failure discards the whole batch.

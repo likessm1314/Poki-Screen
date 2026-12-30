@@ -1,6 +1,390 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Fast mode": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "极速模式"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "極速模式"
+          }
+        }
+      }
+    },
+    "Start speaking to act. Opening a familiar app can begin before you finish.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "说出指令即可操作。识别到明确的分句时，可以先打开常用 App。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "說出指令即可操作。辨識到明確的分句時，可以先開啟常用 App。"
+          }
+        }
+      }
+    },
+    "Fast Voice uses the chat model you select.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "极速语音使用你选择的对话模型。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "極速語音使用你選擇的對話模型。"
+          }
+        }
+      }
+    },
+    "Choose a chat model": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择对话模型"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請選擇對話模型"
+          }
+        }
+      }
+    },
+    "Offer sharing when Poki opens": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 Poki 时提示共享"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打開 Poki 時提示共享"
+          }
+        }
+      }
+    },
+    "iOS asks before sharing. Ending voice keeps sharing on. Locking your phone or stopping sharing clears recent observations.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享前需要你在 iOS 确认。结束语音后仍可共享。锁屏或停止共享会清除临时摘要。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享前需要你在 iOS 確認。結束語音後仍可共享。鎖定螢幕或停止共享會清除暫存摘要。"
+          }
+        }
+      }
+    },
+    "Screen sharing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏幕共享"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "螢幕共享"
+          }
+        }
+      }
+    },
+    "Sharing on request": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享中 · 按需看屏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享中 · 按需看螢幕"
+          }
+        }
+      }
+    },
+    "ChatGPT is observing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享中 · 主动识别"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享中 · 主動辨識"
+          }
+        }
+      }
+    },
+    "Waiting for automation": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待手机自动化就绪"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待手機自動化就緒"
+          }
+        }
+      }
+    },
+    "Sharing on request only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已转为按需看屏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已轉為按需看螢幕"
+          }
+        }
+      }
+    },
+    "Recognition will retry": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "识别失败，稍后重试"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "辨識失敗，稍後重試"
+          }
+        }
+      }
+    },
+    "Captured": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "采集"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "擷取"
+          }
+        }
+      }
+    },
+    "Taken": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取用"
+          }
+        }
+      }
+    },
+    "Analyzed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "识别"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "辨識"
+          }
+        }
+      }
+    },
+    "Confirm on your iPhone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在系统弹窗中确认"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請在系統彈窗中確認"
+          }
+        }
+      }
+    },
+    "Chat and Fast Voice": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字对话与极速语音"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字對話與極速語音"
+          }
+        }
+      }
+    },
+    "Share and analyze with ChatGPT": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享并让 ChatGPT 主动识别"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享並讓 ChatGPT 主動辨識"
+          }
+        }
+      }
+    },
+    "Share on request": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享，仅在任务中取用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享，僅在任務中取用"
+          }
+        }
+      }
+    },
+    "Not now": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不共享"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暫不共享"
+          }
+        }
+      }
+    },
+    "Sharing continues without the microphone. Notifications may be visible. Automatic analysis sends changed pictures to ChatGPT even when silent, at most once every 4 seconds, and uses your quota. On request, pictures go to your model only during tasks. Stop here or in iOS.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不开麦也会共享，通知可能入镜。主动识别会在你没说话时也把变化的画面发给 ChatGPT，最快每 4 秒一次，消耗额度。按需模式只在任务中向模型发图。可在这里或系统内停止。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不開麥也會共享，通知可能入鏡。主動辨識會在你沒說話時也把變化的畫面傳給 ChatGPT，最快每 4 秒一次，消耗額度。按需模式只在任務中向模型傳圖。可在這裡或系統內停止。"
+          }
+        }
+      }
+    },
+    "Recent observation": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近看到的画面"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近看到的畫面"
+          }
+        }
+      }
+    },
+    "Observations may be out of date. Up to 3 are kept for 60 seconds while sharing. Automatic analysis pauses after 60 results or 3 errors.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "摘要可能已过时。共享时最多暂存 3 条，保留 60 秒。识别达 60 次或连续出错 3 次后转为按需看屏。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "摘要可能已過時。共享時最多暫存 3 條，保留 60 秒。辨識達 60 次或連續出錯 3 次後轉為按需看螢幕。"
+          }
+        }
+      }
+    },
+    "Stop Sharing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止共享"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止共享"
+          }
+        }
+      }
+    },
     "Voice Screen Sharing": {
       "localizations": {
         "zh-Hans": {

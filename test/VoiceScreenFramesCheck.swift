@@ -48,6 +48,32 @@ struct VoiceScreenFramesCheck {
             precondition(tree["picture"] == false)
             if args != "{}" { precondition(tree["light"] == false && tree["full"] == false) }
         }
-        print("Voice frame checks passed")
+        let snapshot = Store.Frame(jpeg: bytes, width: 390, height: 844, bundle: "test", captured: 2, revision: UUID())
+        var pace = ScreenPace()
+        precondition(pace.begin(snapshot, now: 2.01))
+        precondition(!pace.begin(snapshot, now: 2.02))
+        pace.finish(snapshot, success: true, now: 3)
+        let duplicate = Store.Frame(jpeg: bytes, width: 390, height: 844, bundle: "test", captured: 7, revision: UUID())
+        precondition(!pace.begin(duplicate, now: 7.1))
+        let change = Store.Frame(jpeg: Data([9]), width: 390, height: 844, bundle: "test", captured: 7, revision: UUID())
+        precondition(pace.begin(change, now: 7.1))
+        pace.finish(change, success: false, now: 8)
+        precondition(pace.done == 1 && pace.failures == 1 && !pace.inFlight)
+        var notes = ScreenNotes()
+        for i in 0...4 { notes.insert(String(i), now: Double(i)) }
+        precondition(notes.recent(5) == ["2", "3", "4"])
+        notes.expire(65)
+        precondition(notes.recent(65).isEmpty)
+        precondition(QuickClause.parse("打开淘宝") == nil)
+        precondition(QuickClause.parse("打开淘宝，搜索耳机")?.remainder == "搜索耳机")
+        precondition(QuickClause.parse("打开淘宝搜索耳")?.command == "打开淘宝")
+        precondition(QuickClause.parse("Open Notes and write hello")?.remainder == "write hello")
+        precondition(QuickClause.parse("打开淘宝闪购，搜索") == nil)
+        precondition(QuickClause.parse("别打开淘宝，搜索") == nil)
+        precondition(QuickClause.parse("打开淘宝，等等不要了") == nil)
+        precondition(QuickClause.parse("发送消息给小张") == nil)
+        precondition(QuickClause.parse("打开微信，然后给他发消息")?.command == "打开微信")
+        precondition(QuickClause.parse("打开淘宝", final: true)?.remainder == "")
+        print("Shared display, pacing and first-clause checks passed")
     }
 }

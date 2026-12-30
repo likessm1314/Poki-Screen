@@ -5,7 +5,6 @@ struct VoiceView: View {
     @Environment(\.dismiss) private var dismiss
     var close: (() -> Void)?
     var embedded = false
-    @State private var fastVoiceEnabled = FastVoiceSettings.isEnabled
     @AppStorage(FieldDictation.buttonKey) private var dictationButton = FieldDictation.buttonShown
     @State private var modelVersion = ModelKeys.saved
     @State private var pickingModel: ModelUse?
@@ -31,42 +30,23 @@ struct VoiceView: View {
         let _ = modelVersion
         return ScrollView {
             VStack(spacing: 18) {
-                VStack(spacing: 10) {
-                    SettingsChoiceCard(title: AppLocalization.text("Fast Voice"),
-                                       detail: AppLocalization.text("Transcribe in real time and act immediately"),
-                                       selected: fastVoiceEnabled) { selectMode(fast: true) }
-                        .accessibilityIdentifier("voice.mode.fast")
-                    SettingsChoiceCard(title: AppLocalization.text("Standard Voice"),
-                                       detail: AppLocalization.text("Talk back and forth in real time"),
-                                       selected: !fastVoiceEnabled) { selectMode(fast: false) }
-                        .accessibilityIdentifier("voice.mode.standard")
+                HStack(spacing: 14) {
+                    Image(systemName: "waveform").font(.title2.bold()).foregroundStyle(.white)
+                        .frame(width: 50, height: 50).background(.teal.gradient, in: Circle())
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Fast Voice").font(.headline)
+                        Text("Start speaking to act. Opening a familiar app can begin before you finish.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
                 }
+                .padding(16).modifier(SettingsCardSurface())
+                .accessibilityIdentifier("voice.mode.fast")
                 group("Voice Pipeline") {
-                    if fastVoiceEnabled {
-                        FastVoiceTranscriptionSettingsSection(storage: app.storage)
-                        VoiceRowDivider()
-                        modelButton(.chat)
-                    } else {
-                        modelButton(.voice)
-                        VoiceRowDivider()
-                        speakerRow
-                    }
+                    FastVoiceTranscriptionSettingsSection(storage: app.storage)
+                    VoiceRowDivider()
+                    modelButton(.chat)
                 }
-                #if os(iOS) && canImport(ScreenCaptureKit)
-                if #available(iOS 27, *), UIDevice.current.userInterfaceIdiom == .phone {
-                    group("Voice Screen Sharing") {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Label("Up to 2 frames per second", systemImage: "rectangle.on.rectangle")
-                                .font(.allo(.callout)).fontWeight(.medium)
-                            Text("Start Fast Voice or ChatGPT voice, then tap Share Screen above the microphone. Pictures are sent to your model when it checks the screen.")
-                                .font(.allo(.footnote)).foregroundStyle(.secondary)
-                            if AppAudioCapture.shared.screen != nil { VoiceScreenSharingBar(voice: voice) }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(14)
-                    }
-                }
-                #endif
                 preferences
             }
             .padding(.horizontal, 16)
@@ -76,16 +56,10 @@ struct VoiceView: View {
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(AppLocalization.text("Voice Interaction"))
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { fastVoiceEnabled = FastVoiceSettings.isEnabled(in: app.storage) }
         .onReceive(NotificationCenter.default.publisher(for: ModelKeys.changed)) { _ in modelVersion = ModelKeys.saved }
         .sheet(item: $pickingModel) { use in
             VoiceModelChoices(use: use, storage: app.storage)
         }
-    }
-
-    private func selectMode(fast: Bool) {
-        voice.selectMode(fast: fast)
-        fastVoiceEnabled = voice.fastVoiceEnabled
     }
 
     private func group<Rows: View>(_ title: LocalizedStringKey, @ViewBuilder rows: () -> Rows) -> some View {
@@ -174,12 +148,6 @@ struct VoiceView: View {
             Toggle(isOn: $voice.muted) { SettingsLabel("Mute Voice Replies", systemImage: "speaker.slash.fill") }
                 .padding(.horizontal, 16).padding(.vertical, 10)
                 .accessibilityIdentifier("voice.mute")
-            #if canImport(ScreenCaptureKit)
-            if #available(iOS 27, *) {
-                VoiceRowDivider()
-                AppAudioSettings(talkIsOn: voice.isOn)
-            }
-            #endif
             VoiceRowDivider()
             NavigationLink {
                 Form { ActionButtonSection() }
@@ -281,88 +249,5 @@ private struct VoiceModelChoices: View {
             .onReceive(NotificationCenter.default.publisher(for: ModelKeys.changed)) { _ in version = ModelKeys.saved }
         }
         .presentationDetents([.medium, .large])
-    }
-}
-
-#if canImport(ScreenCaptureKit)
-@available(iOS 27, *)
-private struct AppAudioSettings: View {
-    private let capture = AppAudioCapture.shared
-    let talkIsOn: Bool
-
-    var body: some View {
-        let sharing = capture.buffer != nil
-        Button {
-            if sharing { capture.stop() } else { capture.choose() }
-        } label: {
-            VoiceSettingsRow(title: Text("App Audio"), symbol: "waveform") {
-                HStack(spacing: 7) {
-                    if sharing { Text("Sharing Audio") } else { Text("Not Sharing") }
-                    VoiceChevron()
-                }
-            }
-        }
-        .buttonStyle(PressedDimStyle())
-        .disabled(!sharing && (capture.isTransitioning || capture.screen != nil || talkIsOn))
-        .accessibilityHint(sharing ? Text("Stop Listening to App Audio") : Text("Listen to App Audio"))
-        .accessibilityIdentifier(sharing ? "voice.stopAppAudio" : "voice.startAppAudio")
-        if capture.didFail && !capture.screenFailed {
-            Text("App audio capture is unavailable.").foregroundStyle(.orange).settingsFooter().padding(.bottom, 10)
-        }
-    }
-}
-#endif
-
-/// Voice's rows on Settings › Advanced: how long the last answer took, and the voice bridge on a Mac
-/// (live voice without an OpenAI key on this iPhone). They were Voice's own Advanced.
-struct VoiceAdvancedRows: View {
-    @Environment(AppModel.self) private var app
-    @State private var bridgeText = ""
-    @State private var editingBridge = false
-    @State private var bridgeRejected = false
-    @State private var removingBridge = false
-
-    private var voice: VoiceModel { app.voice }
-
-    var body: some View {
-        if let ms = voice.lastTurnMS {
-            LabeledContent { Text(verbatim: "\(ms) ms") } label: { SettingsLabel("Last Answer", systemImage: "timer") }
-        }
-        if let bridge = voice.bridge, !editingBridge {
-            LabeledContent { Text(bridge.display).font(.footnote.monospaced()) } label: { SettingsLabel("Mac Voice Bridge", systemImage: "macbook") }
-            Button { bridgeText = bridge.base.absoluteString; bridgeRejected = false; editingBridge = true } label: {
-                SettingsRow(title: "Change Address", symbol: "pencil")
-            }
-            // The address carries the bridge's secret and is kept through a reinstall (SettingsVault):
-            // removing it here is the only way to take it off the iPhone.
-            Button(role: .destructive) { removingBridge = true } label: {
-                SettingsRow(title: "Remove Address", symbol: "trash")
-            }
-            .accessibilityIdentifier("voice.bridge.remove")
-            .confirmationDialog("Remove the Mac voice bridge address?", isPresented: $removingBridge, titleVisibility: .visible) {
-                Button("Remove Address", role: .destructive) {
-                    voice.removeBridge()
-                    bridgeText = ""
-                    // Now, not a second later: Poki closed in between would get the address back at its next launch.
-                    SettingsVault.save()
-                }
-            } message: {
-                Text("Talk with Poki then needs an OpenAI API key, or the address entered again.")
-            }
-        } else {
-            TextField("Mac voice bridge address", text: $bridgeText)
-                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                .font(.body.monospaced())
-                .onSubmit(saveBridge)
-            Button(action: saveBridge) { SettingsRow(title: "Save Address", symbol: "checkmark") }
-                .disabled(bridgeText.trimmingCharacters(in: .whitespaces).isEmpty)
-            Text(bridgeRejected ? "That is not a voice bridge address. It looks like http://192.168.1.10:47830/voice/ followed by a long code." : "Optional, for live voice without an OpenAI key on this iPhone. Run bin/voice-bridge.mjs on your Mac and enter the address it gives.")
-                .font(.allo(.footnote)).foregroundStyle(bridgeRejected ? Color.orange : Color.secondary)
-        }
-    }
-
-    private func saveBridge() {
-        bridgeRejected = !voice.setBridge(bridgeText)
-        if !bridgeRejected { editingBridge = false }
     }
 }

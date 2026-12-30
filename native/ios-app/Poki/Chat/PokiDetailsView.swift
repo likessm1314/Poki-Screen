@@ -29,6 +29,7 @@ struct PokiDetailsView: View {
 
     private var isSample: Bool { UserDefaults.standard.bool(forKey: "pokiDetailsSample") }
     private static let lastRow = "details.lastRow"
+    @AppStorage(ScreenCompanion.preference) private var offerScreen = true
 
     var body: some View {
         let power = isSample ? PowerTile.pause : PowerTile.card(model: model)
@@ -68,6 +69,24 @@ struct PokiDetailsView: View {
                     }
                 }
 
+                #if os(iOS) && canImport(ScreenCaptureKit)
+                if #available(iOS 27, *), UIDevice.current.userInterfaceIdiom == .phone {
+                    Section {
+                        Toggle(isOn: $offerScreen) {
+                            SettingsLabel("Offer sharing when Poki opens", systemImage: "rectangle.on.rectangle")
+                        }
+                        .accessibilityIdentifier("screen.offerAtLaunch")
+                        if AppAudioCapture.shared.screen != nil {
+                            Button("Stop Sharing", role: .destructive) { ScreenCompanion.stop() }
+                        }
+                    } header: {
+                        SettingsHeader("Screen sharing").settingsHeader()
+                    } footer: {
+                        Text("iOS asks before sharing. Ending voice keeps sharing on. Locking your phone or stopping sharing clears recent observations.")
+                    }
+                }
+                #endif
+
                 // What Poki works with.
                 Section {
                     NavigationLink(value: DetailsRoute.connection) {
@@ -80,19 +99,9 @@ struct PokiDetailsView: View {
                             .id(modelVersion)
                     }
                     .accessibilityIdentifier("details.accountsAndModels")
-                    // Services the chat's model reaches directly (remote MCP servers), each with its accounts.
-                    NavigationLink(value: DetailsRoute.connectors) {
-                        SettingsRow(title: "Connectors", symbol: "puzzlepiece.extension", value: connectorsValue)
-                    }
-                    .accessibilityIdentifier("details.connectors")
-                    NavigationLink(value: DetailsRoute.mac) {
-                        SettingsRow(title: "Mac", symbol: "laptopcomputer", value: macRowState.value,
-                                    warns: macRowState.warns, dot: macRowState.dot)
-                    }
-                    .accessibilityIdentifier("details.mac")
                     // Named for what is on it: the dictation button and Poki's voice. Live voice starts in the chat.
                     NavigationLink(value: DetailsRoute.voice) {
-                        SettingsRow(title: "Voice Interaction", symbol: "mic")
+                        SettingsRow(title: "Voice Interaction", symbol: "waveform", value: AppLocalization.text("Fast mode"))
                     }
                     .accessibilityIdentifier("details.voice")
                 } header: {
@@ -275,32 +284,14 @@ struct PokiDetailsView: View {
                     .settingsPage()
             }
             .onReceive(NotificationCenter.default.publisher(for: ModelKeys.changed)) { _ in modelVersion += 1 }
-            .task(id: model.voice.macForward.configRevision) {
-                guard !isSample else { return }
-                await model.voice.probeMacForwardConnectionIfNeeded()
-            }
             .sheet(isPresented: Bindable(model.signer).needsCodeSheet) { VerificationCodeSheet() }
         }
-        .modifier(MacPairingStatusBanner())
-    }
-
-    private var macRowState: MacSettingsHomeRowState {
-        if isSample { return .unpaired }
-        return MacSettingsHomeRowState.resolve(
-            config: model.voice.observedMacForwardConfig,
-            probeState: model.voice.macForward.probeState
-        )
     }
 
     private var hasModel: Bool { isSample || ModelKeys.hasUsableKey(in: model.storage) }
     private var brainValue: String {
         if isSample { return "6.1 Terra" }
         return hasModel ? ModelKeys.selectedShortModelName(in: model.storage) : AppLocalization.text(LocalizedStringResource("Add Model"))
-    }
-
-    private var connectorsValue: String? {
-        let count = isSample ? 2 : MCPConnectors.shared.connected.count
-        return count == 0 ? nil : "\(count)"
     }
 
     /// Setup first, then whether Poki is on.
@@ -837,10 +828,9 @@ struct AdvancedSettingsView: View {
                 }
             }
 
-            // Shown as Voice's own Advanced was: with a bridge set, an answer timed, or no OpenAI key.
-            if voice.lastTurnMS != nil || voice.bridge != nil || VoiceDirect.apiKey == nil {
+            if let ms = voice.lastTurnMS {
                 Section {
-                    VoiceAdvancedRows()
+                    LabeledContent { Text(verbatim: "(ms) ms") } label: { SettingsLabel("Last Answer", systemImage: "timer") }
                 } header: {
                     Group {
                         SettingsHeader("Voice")

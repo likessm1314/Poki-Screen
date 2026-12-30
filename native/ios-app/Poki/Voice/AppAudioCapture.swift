@@ -56,9 +56,9 @@ final class AppAudioCapture: NSObject, SCContentSharingPickerObserver, SCStreamD
         stopScreen()
     }
 
-    func stopScreen(endVoice: Bool = true) {
+    func stopScreen() {
         guard let screen else { return }
-        let notify = endVoice && runningScreen != nil ? onScreenStopped : nil
+        let notify = onScreenStopped
         onScreenStopped = nil
         screen.clear()
         if case .choosing = state {
@@ -176,7 +176,7 @@ final class AppAudioCapture: NSObject, SCContentSharingPickerObserver, SCStreamD
     private func finish(_ next: State) {
         lockWatch?.cancel()
         lockWatch = nil
-        let notify = runningScreen != nil ? onScreenStopped : nil
+        let notify = onScreenStopped
         onScreenStopped = nil
         if let screen {
             screen.clear()

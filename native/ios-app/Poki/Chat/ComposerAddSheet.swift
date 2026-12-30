@@ -45,13 +45,8 @@ struct ComposerAddSheet: View {
                 }
                 .foregroundStyle(Color(.label))
 
-                Section {
-                    let connected = ConnectorCapsules.current.map { MentionMatch(capsule: $0, insert: $0.names[0]) }
-                    if !connected.isEmpty { chips(connected) }
-                    NavigationLink(value: AddRoute.connectors) {
-                        SettingsRow(title: connected.isEmpty ? "Add Connectors" : "Manage Connectors", symbol: "puzzlepiece.extension")
-                    }
-                }
+                let connected = ConnectorCapsules.current.map { MentionMatch(capsule: $0, insert: $0.names[0]) }
+                if !connected.isEmpty { Section { chips(connected) } }
             }
             .listStyle(.insetGrouped)
             .contentMargins(.top, 4, for: .scrollContent)

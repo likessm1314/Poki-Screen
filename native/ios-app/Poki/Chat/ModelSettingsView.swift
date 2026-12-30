@@ -13,12 +13,7 @@ import SwiftUI
 /// accounts. Local, the models on this iPhone, is always there. Each custom provider is one of its own.
 /// The sections are `ModelSettingsSections`, which the start flow's Connect a Model page shows too.
 struct ModelSettingsView: View {
-    /// Opened from Talk with Poki without a key: the OpenAI key's form at once, or its voice models
-    /// when the key is there but live voice is off.
     var opensVoiceKey = false
-    @State private var enteringVoiceKey = false
-    @State private var showingLiveVoice = false
-    @State private var openedForVoice = false
 
     var body: some View {
         List {
@@ -28,15 +23,7 @@ struct ModelSettingsView: View {
         .listSectionSpacing(16)
         .navigationTitle(AppLocalization.text("Models"))
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $enteringVoiceKey) { KeyEntry(provider: .openai).outsideStartFlow() }
-        .navigationDestination(isPresented: $showingLiveVoice) {
-            ModelTickList(use: .voice, provider: .account(ModelKeys.hasKey(.gemini) && !ModelKeys.hasKey(.openai) ? .gemini : .openai))
-        }
-        .task {
-            guard opensVoiceKey, !openedForVoice else { return }
-            openedForVoice = true
-            if !ModelKeys.hasKey(.openai) && !ModelKeys.hasKey(.gemini) { enteringVoiceKey = true } else if VoiceDirect.account == nil { showingLiveVoice = true }
-        }
+
     }
 }
 
@@ -48,7 +35,7 @@ struct ModelSettingsSections: View {
 
     var body: some View {
         Section {
-            ForEach(ModelUse.allCases) { use in
+            ForEach(ModelUse.allCases.filter { $0 != .voice }) { use in
                 ModelUsePicker(use: use, version: version)
             }
         } header: {
@@ -202,7 +189,7 @@ struct ProviderUseRows: View {
     var provider: ProviderRef
 
     var body: some View {
-        ForEach(provider.uses) { use in
+        ForEach(provider.uses.filter { $0 != .voice }) { use in
             NavigationLink { ModelTickList(use: use, provider: provider) } label: {
                 LabeledContent {
                     Text(verbatim: ProviderUseValue.text(use, for: provider))
@@ -235,16 +222,6 @@ private struct AccountDetail: View {
 
             Section {
                 ProviderUseRows(provider: .account(provider))
-                if provider == .chatgpt {
-                    NavigationLink { ChatGPTLiveVoiceFeature() } label: {
-                        LabeledContent {
-                            Text(verbatim: ChatGPTLiveVoiceFeature.statusText(activeLabel: VoiceCatalog.voice(for: .chatgpt).displayName))
-                        } label: {
-                            SettingsLabel("Live Voice", systemImage: "waveform")
-                        }
-                    }
-                    .accessibilityIdentifier("provider.chatgpt.liveVoice")
-                }
             } header: {
                 Group {
                     Text("Use This Provider For")
@@ -254,10 +231,8 @@ private struct AccountDetail: View {
                 Group {
                     if !ModelAccounts.canChat(provider) {
                         Text("Poki keeps this key; chatting with \(provider.name) comes in an update.")
-                    } else if provider == .chatgpt {
-                        Text("Poki uses this ChatGPT sign-in for both text chat and live voice.")
-                    } else if !ModelAccounts.canTalkLive(provider) {
-                        Text("Live voice runs on OpenAI, Gemini, ChatGPT, or a custom endpoint with the Realtime API.")
+                    } else {
+                        Text("Fast Voice uses the chat model you select.")
                     }
                 }
                 .settingsFooter()

@@ -1662,13 +1662,11 @@ struct ComposerInputView: View {
 
     /// Talk with Poki with no voice key (or Live Voice off): what it is missing, and where to add it.
     private func postVoiceKeyNotice() {
-        let off = (ModelKeys.hasKey(.openai) || ModelKeys.hasKey(.gemini)) && VoiceDirect.account == nil
         notices.post(Notice(id: Self.voiceKeyNotice, style: .warning,
-                            title: AppLocalization.text(off ? LocalizedStringResource("Live Voice Is Off") : LocalizedStringResource("No Voice Key Set Up")),
-                            message: AppLocalization.text(off ? LocalizedStringResource("Turn it on in Settings. Dictate works without it.")
-                                                              : LocalizedStringResource("Talk needs ChatGPT, an OpenAI key, or a Gemini key. Dictate works without one.")),
-                            actionTitle: AppLocalization.text(off ? LocalizedStringResource("Open Settings") : LocalizedStringResource("Add Key"))),
-                     action: { needsKey = false; openVoiceKey() }, onDismiss: { needsKey = false })
+                            title: AppLocalization.text("Choose a chat model"),
+                            message: AppLocalization.text("Fast Voice uses the chat model you select."),
+                            actionTitle: AppLocalization.text("Open Settings")),
+                     action: { needsKey = false; openModel() }, onDismiss: { needsKey = false })
     }
 
     private func showVoiceFailure(_ state: TalkState) {
@@ -1684,10 +1682,8 @@ struct ComposerInputView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             #if os(iOS) && canImport(ScreenCaptureKit)
-            if #available(iOS 27, *), !isSettingsPreview, talking,
-               UIDevice.current.userInterfaceIdiom == .phone,
-               voice.canShareScreen || AppAudioCapture.shared.screen != nil {
-                VoiceScreenSharingBar(voice: voice)
+            if #available(iOS 27, *), !isSettingsPreview, UIDevice.current.userInterfaceIdiom == .phone {
+                VoiceScreenSharingBar(app: model, mayPrompt: !settingsPresented && !adding && !running && !talking && !focused)
             }
             #endif
             if !attachments.isEmpty {
